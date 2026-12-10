@@ -43,6 +43,8 @@
 
 注：0.865 为本地全量分数，最终提交公榜 0.867；检索层指标（R@1/5/10、MRR）见 `experiments/retrieval_log.csv`。
 
+赛后证据窗口去重实验与对照命令见 [WattBot 2026 证据窗口实验](docs/WATTBOT-EVIDENCE.md)。
+
 ## 复现
 
 ```bash

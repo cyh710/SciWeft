@@ -69,8 +69,8 @@ class QAPipeline:
         llm.configure(cache_dir=gen.get("cache_dir"), max_retries=gen.get("max_retries"),
                       temperature=gen.get("temperature"))
 
-    def run(self, question: str, unit_hint: str = "") -> Answer:
-        """单题全链路：增强 RRF 融合 -> 重排 -> 证据窗口 -> 生成。失败由调用方兜底。"""
+    def retrieve(self, question: str) -> list[Hit]:
+        """检索并重排候选，供问答与证据窗口评估共用。"""
         if self.augment_enabled:
             variants = (augment_queries_adaptive(question) if self.augment_strategies == ["adaptive"]
                         else augment_queries(question, self.augment_strategies))
@@ -82,6 +82,11 @@ class QAPipeline:
         if self.rerank_cfg.get("enabled"):
             hits = rerank(question, hits, self.chunks_by_id,
                           top_k_after=self.rerank_cfg.get("top_k_after", 8))
+        return hits
+
+    def run(self, question: str, unit_hint: str = "") -> Answer:
+        """单题全链路：增强 RRF 融合 -> 重排 -> 证据窗口 -> 生成。失败由调用方兜底。"""
+        hits = self.retrieve(question)
         ev_hits, ev_texts = select_evidence(hits, self.chunks_by_id, **self.ev_cfg)
         return answer_question(question, ev_hits, ev_texts, unit_hint=unit_hint)
 
