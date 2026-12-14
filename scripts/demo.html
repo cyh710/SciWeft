@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SciWeft · 文献问答</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f7f8f7;color:#192b29;font:15px/1.65 Inter,"Microsoft YaHei",sans-serif}
+header{background:#fff;border-bottom:1px solid #daddda}
+header>div,main{width:min(1210px,93%);margin:auto}
+header>div,form footer,.line{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header>div{min-height:78px}header strong{font:700 30px Georgia,serif;color:#025e52}header span{color:#64716f}
+select,input,textarea,button{font:inherit;border:1px solid #c4cfcb;border-radius:6px;padding:9px 12px;background:white;color:inherit}
+select{margin-left:auto}button,summary,select{cursor:pointer}
+button{background:#066654;color:white;border-color:#066654;min-width:112px}button:hover{background:#084c41}
+button:disabled{opacity:.55;cursor:wait}button svg{vertical-align:middle;margin:0 1px 2px 5px}
+main{display:grid;grid-template-columns: minmax(0, 43fr) minmax(0, 57fr);gap:5%;padding:32px 0}
+h1,h2{font-size:19px;margin:0 0 15px}h2{margin:0}.line{justify-content:space-between;margin-bottom:14px}
+textarea{width:100%;min-height:122px;resize:vertical;font-size:17px;line-height:1.5;padding:15px}
+form footer{margin-top:10px}input[type=text]{width:105px;min-width:75px;flex:1}label{font-size:14px}
+form{border-bottom:1px solid #d2dad6;padding-bottom:26px}article{margin-top:24px}
+#value{color:#05614f;font-size:30px;font-weight:650;line-height:1.35;margin:10px 0;overflow-wrap:anywhere}
+small,summary span,#timing{font:13px/1.6 "Microsoft YaHei",sans-serif;color:#536962}
+#timing{padding:14px 0;border-top:1px solid #dce3e1}details{border-top:1px solid #d2dad6;padding:12px 0}
+summary{font-size:15px;font-weight:600;overflow-wrap:anywhere}summary span{display:block;margin-left:18px}
+details[open]{background:#fff;padding:16px 18px;border-left:3px solid #207563}
+details p{font:16px/1.7 Georgia,serif;overflow-wrap:anywhere}a{color:#086451}mark{background:#f9e5ae;color:#382e20}
+svg{vertical-align:middle}#message{color:#875020}p{overflow-wrap:anywhere}
+@media(max-width:770px){main{display:block;padding:22px 0}header>div{padding:12px 0}select{margin:0}section{margin-bottom:20px}form footer{gap:9px}}
+</style>
+<header><div><strong>SciWeft</strong><span>科学文献问答</span>
+<select id="corpus" aria-label="文献库"></select></div></header>
+<main>
+<section>
+<div class="line"><h2>研究问题</h2><small id="size"></small></div>
+<form id="query">
+<textarea id="question" aria-label="研究问题" required maxlength="2000"></textarea>
+<footer><input type="text" id="unit" placeholder="目标单位" maxlength="100" aria-label="目标单位">
+<label><input type="checkbox" id="retrieve"> 仅检索</label>
+<button id="go">运行查询</button></footer></form>
+<p id="message" role="status"></p>
+<article id="result" hidden><h2 id="heading"></h2><div id="value"></div><p id="explain"></p><p id="timing"></p></article>
+</section>
+<section><div class="line"><h2>证据原文</h2><small id="count"></small></div><div id="list"></div></section>
+</main>
+<script>
+const $ = id => document.getElementById(id)
+let corpora
+const show = (id, text) => { $(id).textContent = text }
+function example() {
+  const sample = $('corpus').value === 'sample'
+  $('question').value = sample ? 'What was the Heron winding resistance at the reference temperature?' : 'How much electricity did GPT-3 training consume in MWh?'
+  $('unit').value = sample ? 'ohms' : 'MWh'
+  const data = corpora[$('corpus').value]
+  show('size', data.documents+' 篇文献 · '+data.chunks+' 个文本块')
+  $('retrieve').checked = false
+  $('query').requestSubmit()
+}
+function draw(data) {
+  const ans = data.answer
+  show('heading', ans ? '回答' : '检索结果')
+  show('value', ans ? (ans.is_blank ? '证据不足' : ans.value + (ans.unit==='is_blank'?'':' '+ans.unit)) : data.passages.length+' 个片段')
+  show('explain', ans ? ans.explanation : '')
+  show('timing','检索与组装 '+data.retrieval_ms+' ms　阅读 '+data.reader_ms+' ms　'+data.evidence_words+' 词')
+  $('result').hidden=false
+  const matches = data.passages.filter(p=>p.quote_found_in_anchor)
+  show('count', data.passages.length+' 个片段 · '+(ans ? ans.citation_ref_ids.length+' 篇引用' : '按相关性排序'))
+  for (const p of data.passages) {
+    const item = document.createElement('details')
+    item.open = (matches[0] || data.passages[0])===p
+    const summary = document.createElement('summary')
+    summary.textContent = p.rank+'　'+(p.title || p.ref_id)
+    const info = document.createElement('span')
+    info.textContent = (p.quote_found_in_anchor?'引文匹配':p.cited_document?'引用文档':'检索候选')+' · '+p.chunk_id+' · 主块页码 '+[...new Set(p.anchor_pages)].join('–')
+    summary.append(info)
+    const text = document.createElement('p')
+    const quote = p.quote_found_in_anchor ? ans.evidence.split(' | ').find(q=>p.text.includes(q)) : ''
+    if(quote) {
+      const index=p.text.indexOf(quote), mark=document.createElement('mark')
+      mark.textContent=quote
+      text.append(p.text.slice(0,index),mark,p.text.slice(index+quote.length))
+    } else text.textContent=p.text
+    item.append(summary,text)
+    if ($('corpus').value==='research' && /^https?:\/\//i.test(p.url)) {
+      const link=document.createElement('a')
+      link.href=p.url.split('#')[0]+'#page='+p.anchor_pages[0]
+      link.textContent='查看原文';link.target='_blank';link.rel='noopener noreferrer'
+      item.append(link)
+    }
+    $('list').append(item)
+  }
+}
+$('query').onsubmit = async event => {
+  event.preventDefault()
+  const payload={corpus:$('corpus').value,question:$('question').value,unit:$('unit').value,retrieve:$('retrieve').checked}
+  $('result').hidden=true; $('list').replaceChildren();show('count','');show('message','正在检索文献…')
+  for(const el of document.querySelectorAll('input,textarea,button,select'))el.disabled=true
+  try {
+    const res=await fetch('/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})
+    if(!res.ok)throw new Error()
+    draw(await res.json());show('message','')
+  } catch {show('message','查询失败。请检查问题和模型服务，或勾选“仅检索”查看原文。')}
+  finally {for(const el of document.querySelectorAll('input,textarea,button,select'))el.disabled=false}
+}
+fetch('/corpora').then(r=>r.json()).then(data=>{
+  corpora=data
+  for(const key of Object.keys(data))$('corpus').add(new Option(key==='sample'?'合成样例 · 离线抽取':'研究文献 · 模型问答',key))
+  $('corpus').onchange=example;example()
+}).catch(()=>show('message','文献库加载失败，请检查本地服务。'))
+</script>
+</html>

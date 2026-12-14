@@ -22,8 +22,7 @@ sys.path.insert(0, str(REPO))
 
 from src.eval.retrieval_metrics import parse_gold_ref_ids, summarize
 from src.schemas import Chunk
-from src.sparse import bm25, tfidf
-from src.dense import dense, hybrid
+from src.rag.pipeline import build_retriever, hybrid_kwargs
 
 
 def load_chunks(path: Path) -> list[Chunk]:
@@ -34,35 +33,26 @@ def load_chunks(path: Path) -> list[Chunk]:
     return chunks
 
 
-def get_retriever(method: str, cfg: dict):
-    if method == "tfidf":
-        return tfidf, []
-    if method == "bm25":
-        return bm25, []
-    cache_dir = REPO / "data" / "cache"
-    if method == "dense":
-        return dense, [cache_dir]
-    if method == "hybrid":
-        return hybrid, [cache_dir]
-    raise ValueError(method)
-
-
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", default="configs/baseline.yaml")
-    parser.add_argument("--method", choices=["tfidf", "bm25", "dense", "hybrid"], default="bm25")
+    parser.add_argument("--method", choices=["tfidf", "bm25", "bm25_indexed", "dense", "hybrid"])
+    parser.add_argument("--data-root", type=Path)
     parser.add_argument("--split", default="dev", choices=["train", "dev", "all"])
     parser.add_argument("--top-k", type=int, default=50)
     args = parser.parse_args()
 
     cfg = yaml.safe_load((REPO / args.config).read_text(encoding="utf-8"))
-    chunks = load_chunks(REPO / cfg["data"]["processed_dir"] / "chunks.jsonl")
-    retriever, build_args = get_retriever(args.method, cfg)
-    retriever.build(chunks, *build_args)
+    args.method = args.method or cfg["retrieval"]["method"]
+    raw = args.data_root / "raw" if args.data_root else REPO / cfg["data"]["raw_dir"]
+    processed = args.data_root / "processed" if args.data_root else REPO / cfg["data"]["processed_dir"]
+    chunks = load_chunks(processed / "chunks.jsonl")
+    retriever = build_retriever(args.method, chunks, REPO / "data/cache")
+    kwargs = hybrid_kwargs(dict(cfg["retrieval"], method=args.method))
 
-    train = pd.read_csv(REPO / "data" / "raw" / "train_QA.csv", encoding="utf-8-sig")
-    split = pd.read_csv(REPO / "data" / "processed" / "split.csv")
+    train = pd.read_csv(raw / "train_QA.csv", encoding="utf-8-sig")
     if args.split != "all":
+        split = pd.read_csv(processed / "split.csv")
         ids = split[split["split"] == args.split]["id"]
         train = train[train["id"].isin(ids)]
 
@@ -71,7 +61,7 @@ def main() -> None:
         gold = parse_gold_ref_ids(row.ref_id)
         if not gold:  # is_NA 题没有 gold 引用，检索评价中跳过
             continue
-        per_q.append({"id": row.id, "gold": gold, "docs": retriever.retrieve(row.question, top_k=args.top_k)})
+        per_q.append({"id": row.id, "gold": gold, "docs": retriever.retrieve(row.question, top_k=args.top_k, **kwargs)})
 
     metrics = summarize(per_q)
     run = {

@@ -14,7 +14,7 @@ from src.augment.query_augment import augment_queries, augment_queries_adaptive,
 from src.rag import llm
 from src.rag.evidence import select_evidence
 from src.rag.generate import answer_question
-from src.rag.rerank import rerank
+from src.rag.rerank import LexicalReranker, rerank
 from src.schemas import Answer, Chunk, Hit
 from src.sparse import bm25, tfidf
 from src.dense import dense, hybrid
@@ -25,8 +25,10 @@ SUBMIT_COLUMNS = ["id", "question", "answer", "answer_value", "answer_unit",
 
 def build_retriever(method: str, chunks: list[Chunk], cache_dir: Path):
     """按方法名构建并索引检索器，返回模块（retrieve/build 走模块级函数，与历史一致）。"""
+    if method == "bm25_indexed":
+        return bm25.InvertedBM25(chunks)
     if method not in ("tfidf", "bm25", "dense", "hybrid"):
-        raise ValueError(f"未知检索方法: {method!r}（可选 tfidf|bm25|dense|hybrid）")
+        raise ValueError(f"未知检索方法: {method!r}（可选 tfidf|bm25|bm25_indexed|dense|hybrid）")
     mod = {"tfidf": tfidf, "bm25": bm25, "dense": dense, "hybrid": hybrid}[method]
     mod.build(chunks, *( [cache_dir] if method in ("dense", "hybrid") else [] ))
     return mod
@@ -62,10 +64,21 @@ class QAPipeline:
             "max_total_words": rcfg.get("max_total_words"),
         }
         self.rerank_cfg = cfg.get("rerank", {})
+        self.lexical_reranker = None
+        if self.rerank_cfg.get("enabled"):
+            rerank_method = self.rerank_cfg.get("method", "cross_encoder")
+            if rerank_method == "lexical":
+                self.lexical_reranker = LexicalReranker(chunks, self.rerank_cfg.get("context_words", 0))
+            elif rerank_method != "cross_encoder":
+                raise ValueError(f"未知重排方法: {rerank_method!r}（可选 cross_encoder|lexical）")
         aug_cfg = cfg.get("augment", {})
         self.augment_enabled = bool(aug_cfg.get("enabled"))
         self.augment_strategies = aug_cfg.get("strategies", [])
         gen = cfg.get("generation", {})
+        self.reader = gen.get("reader", "json")
+        if self.reader not in ("json", "local", "grounded"):
+            raise ValueError(f"Unknown generation.reader: {self.reader!r}")
+        self.extract_direct = gen.get("extract_direct", False)
         llm.configure(cache_dir=gen.get("cache_dir"), max_retries=gen.get("max_retries"),
                       temperature=gen.get("temperature"))
 
@@ -79,7 +92,9 @@ class QAPipeline:
             hits = fuse_variant_hits(hit_lists, top_k=self.top_k)
         else:
             hits = self.retriever.retrieve(question, top_k=self.top_k, **self.retrieve_kwargs)
-        if self.rerank_cfg.get("enabled"):
+        if self.lexical_reranker is not None:
+            hits = self.lexical_reranker.rerank(question, hits, self.rerank_cfg.get("top_k_after", 8))
+        elif self.rerank_cfg.get("enabled"):
             hits = rerank(question, hits, self.chunks_by_id,
                           top_k_after=self.rerank_cfg.get("top_k_after", 8))
         return hits
@@ -88,6 +103,22 @@ class QAPipeline:
         """单题全链路：增强 RRF 融合 -> 重排 -> 证据窗口 -> 生成。失败由调用方兜底。"""
         hits = self.retrieve(question)
         ev_hits, ev_texts = select_evidence(hits, self.chunks_by_id, **self.ev_cfg)
+        return self.read(question, ev_hits, ev_texts, unit_hint)
+
+    def read(self, question: str, ev_hits: list[Hit], ev_texts: dict[str, str],
+             unit_hint: str = "") -> Answer:
+        """Run the same reader on the passages displayed by the inspection CLI."""
+        if self.extract_direct:
+            from src.rag.extractive import try_extract_answer
+            direct = try_extract_answer(question, ev_hits, ev_texts, unit_hint)
+            if direct is not None:
+                return direct
+        if self.reader == "local":
+            from src.rag.local_reader import answer_locally
+            return answer_locally(question, ev_hits, ev_texts, unit_hint)
+        if self.reader == "grounded":
+            from src.rag.grounded import read_grounded
+            return read_grounded(question, ev_hits, ev_texts, unit_hint)
         return answer_question(question, ev_hits, ev_texts, unit_hint=unit_hint)
 
 

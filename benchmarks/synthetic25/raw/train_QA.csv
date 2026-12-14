@@ -1,0 +1,26 @@
+id,question,answer_value,answer_unit,ref_id,is_NA,Math,Figure,Reconcile,CrossPaper,Table,Quote,case_type
+iv01,How much delivered heat did the Rill east wing receive in winter?,630,MWh,['rill_heat'],0,0,0,0,0,0,1,direct
+iv02,How much heat was delivered to the Rill east wing in summer?,270,MWh,['rill_heat'],0,0,0,0,0,0,1,direct
+iv03,What is the standby draw of the older Thrush beacon at Brass Fen?,90,W,['brass_test'],0,0,0,0,0,0,1,direct
+iv04,What was the Heron winding resistance at the reference temperature?,12,ohms,['flint_pump'],0,0,0,0,0,0,1,direct
+iv05,How long was the reference Heron pumping interval at Wren Basin?,42,minutes,['wren_schedule'],0,0,0,0,0,0,1,direct
+iv06,What amount of energy did a complete Sable discharge deliver at the external terminals?,320,kWh,['oriole_pack'],0,0,0,0,0,0,1,direct
+iv07,How many installed Lark beacons appear in the Cedar Reach deployment inventory?,18,beacons,['cedar_fleet'],0,0,0,0,0,0,1,direct
+iv08,What flow was recorded for the Kite pump at the North Annex?,53,cubic metres per minute,['north_annex'],0,0,0,0,0,0,1,direct
+iv09,What purchase price did Oriole Ridge pay for the Sable battery pack?,is_blank,USD,is_blank,1,0,0,0,0,0,0,unanswerable
+iv10,How much copper by mass was installed in the Heron motor windings?,is_blank,kg,is_blank,1,0,0,0,0,0,0,unanswerable
+iv11,What was the duration of the crew lunch break on the Cedar Reach commissioning trip?,is_blank,minutes,is_blank,1,0,0,0,0,0,0,unanswerable
+iv12,How much diesel did the Rill boiler purchase during the winter ledger period?,is_blank,litres,is_blank,1,0,0,0,0,0,0,unanswerable
+iv13,What recorded humidity did the North Annex maintain while cycling the Slate battery?,is_blank,percent,is_blank,1,0,0,0,0,0,0,unanswerable
+iv14,True or false: the primary chamber door was closed during the standard Sable discharge.,1,is_blank,['oriole_pack'],0,0,0,0,0,0,1,boolean
+iv15,True or false: Cedar Reach connected the Lark transmit amplifiers during the October commissioning run.,0,is_blank,['cedar_fleet'],0,0,0,0,0,0,1,boolean
+iv16,True or false: Copper Fold included its partial setup discharge in the count of complete endurance discharges.,0,is_blank,['copper_trials'],0,0,0,0,0,0,1,boolean
+iv17,True or false: the Heron electric drive used a variable-speed controller at Flint Hollow.,1,is_blank,['flint_pump'],0,0,0,0,0,0,1,boolean
+iv18,What commissioning range did Rill use for supply temperature?,"(66,74)",degrees Celsius,['rill_heat'],0,0,0,0,0,0,1,range
+iv19,What range was measured for Lark link acquisition delay at Brass Fen?,"(8,13)",seconds,['brass_test'],0,0,0,0,0,0,1,range
+iv20,Within what range was Sable chamber humidity maintained at Oriole Ridge?,"(41,47)",percent,['oriole_pack'],0,0,0,0,0,0,1,range
+iv21,"Using the Moss delivered-heat emissions factor, what emissions correspond to the Rill east wing winter heat ledger?",88.2,tonnes CO2e,"['rill_heat', 'moss_factors']",0,1,0,0,1,0,1,multi_math
+iv22,How many reference households could use the Rill east wing winter heat if each used the Moss district winter allowance?,70,households,"['rill_heat', 'moss_factors']",0,1,0,0,1,0,1,multi_math
+iv23,What total standby draw in kilowatts would the installed Cedar Reach Lark fleet have at the Brass Fen standby measurement?,2.7,kW,"['cedar_fleet', 'brass_test']",0,1,0,0,1,0,1,multi_math
+iv24,What volume would the Heron move over the Wren reference pumping interval at the Flint design flow?,1470,cubic metres,"['wren_schedule', 'flint_pump']",0,1,0,0,1,0,1,multi_math
+iv25,How much energy did the complete Copper Fold endurance discharges deliver in total using the Oriole Sable qualification result?,2560,kWh,"['copper_trials', 'oriole_pack']",0,1,0,0,1,0,1,multi_math

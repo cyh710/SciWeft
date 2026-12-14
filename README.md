@@ -2,9 +2,25 @@
 
 科学文档检索增强问答（RAG）管线，为 [WattBot 2026](https://www.kaggle.com/competitions/WattBot2026) 竞赛构建。对给定问题从 122 篇科学文献中检索证据，输出规范化数值答案、文档级引用与逐字证据引用；语料无法回答时按官方约定拒答。
 
-最终提交：公榜 0.867（submission 57688803）。全部实验数字可由本仓库配置一键重生成，全部实验数据见 [`docs/EXPERIMENTS.md`](docs/EXPERIMENTS.md)，竞赛披露文档见 [`WRITEUP.md`](WRITEUP.md)。
+原作者的历史提交公榜为 0.867（submission 57688803）。[原始实验](docs/EXPERIMENTS.md) · [原始提交说明](WRITEUP.md)
 
-## 管线
+## 本地演示
+
+安装依赖后，在仓库根目录运行下面的命令，打开 [本机演示](http://127.0.0.1:8766/)。附带的 9 篇虚构报告和 25 道合成题支持离线试用。
+
+```bash
+python scripts/demo.py
+```
+
+添加 `--data-root <数据目录>` 可以在页面切换到研究语料，查看检索结果、引用、主块页码和分阶段耗时。模型问答需要支持 JSON Schema 的 OpenAI 兼容服务。命令行也可以直接提问。
+
+```bash
+python scripts/ask.py "What was the Heron winding resistance at the reference temperature?" --unit ohms --data-root benchmarks/synthetic25 --show 1
+```
+
+本分支新增倒排 BM25、局部窗口重排、编号证据引用和上述演示。245 个查询的独立计时中，倒排检索的批次中位耗时从 11.526 秒降至 0.106 秒，前 50 个命中逐项一致。官方 50 题开发集上的本机最佳配置得分为 0.3553。详见 [RAG 实战与复现](docs/RAG-LAB.md)。
+
+## 原始提交管线
 
 ```
 问题 ──► Expansion 查询增强（原查询 + 扩展查询）
@@ -25,12 +41,12 @@
    answer_value · 引用 · 逐字证据 · explanation ──► 官方 Score.py
 ```
 
-- **分块**：PyMuPDF 逐页文本，400 词窗口 / 40 词重叠，2868 chunks，全部携带 `ref_id` 与页码
+- **分块**：PyMuPDF 逐页文本，提交配置使用 500 词窗口和 50 词重叠，每块携带 `ref_id` 与页码
 - **检索**：BM25（rank-bm25）；Dense（BGE-small）与加权 RRF Hybrid 作为消融对照实现
 - **查询增强**：Expansion（补充同义/术语表达，保持实体不变），原查询与扩展查询分别检索后 RRF 融合；Paraphrase / Abstraction / 规则路由作为消融对照实现
 - **输出契约**：布尔答 `1/0`、区间交 `(low,high)`、单位对齐题面给定值、引用仅限证据窗口内文档、拒答行清空 value/refs/evidence 且保留题面给定 `answer_unit`
 
-## 实验结果（245 训练题全量，官方 Score.py 评分）
+## 原作者实验记录（245 训练题全量，官方 Score.py 评分）
 
 | 配置 | value | ref F1 | OVERALL |
 |---|---|---|---|

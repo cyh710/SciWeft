@@ -100,8 +100,13 @@ def answer_question(question: str, hits: list[Hit], chunk_texts: dict[str, str],
                 "answer": "Parsing failed; see explanation.", "ref_ids": [],
                 "supporting_materials": "", "explanation": "LLM output could not be parsed as JSON."}
 
-    refs = [r for r in data.get("ref_ids", []) if r in allowed_refs]  # 引用必须存在于候选证据
-    is_blank = bool(data.get("is_blank")) or not data.get("answer_value")
+    proposed_refs = data.get("ref_ids", [])
+    if not isinstance(proposed_refs, list):
+        proposed_refs = [proposed_refs]
+    refs = list(dict.fromkeys(r for r in proposed_refs if isinstance(r, str) and r in allowed_refs))  # 引用必须存在于候选证据
+    raw_value = data.get("answer_value")
+    blank_flag = str(data.get("is_blank", "")).strip().lower()
+    is_blank = blank_flag in {"true", "1"} or raw_value is None or str(raw_value).strip().lower() in {"", "is_blank"}
     if is_blank:
         # 官方约定：拒答行 value/refs/evidence 置空，但 answer_unit 保留题面给定单位
         # （官方 data 页原文：answer_unit is deliberately NOT required to be blank）

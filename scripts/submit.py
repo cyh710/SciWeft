@@ -67,11 +67,12 @@ def main() -> None:
             chunks.append(Chunk(**json.loads(line)))
     pipe = QAPipeline(cfg, chunks, cache_dir=REPO / "data" / "cache")
 
-    meta = pd.read_csv(REPO / "data" / "raw" / "metadata.csv", encoding="utf-8-sig")
+    raw_dir = REPO / cfg["data"].get("raw_dir", "data/raw")
+    meta = pd.read_csv(raw_dir / "metadata.csv", encoding="utf-8-sig")
     url_map = dict(zip(meta["id"], meta["url"]))
     valid_refs = set(meta["id"])
 
-    qs = pd.read_csv(REPO / "data" / "raw" / "test_Q.csv", encoding="utf-8-sig")
+    qs = pd.read_csv(raw_dir / "test_Q.csv", encoding="utf-8-sig")
     if args.limit:
         qs = qs.head(args.limit)
 

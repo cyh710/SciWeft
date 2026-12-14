@@ -31,6 +31,7 @@ wheels/
 # solution/score_output/cases/diagnosis 含 gold 答案；Score.py 与官方模板来自比赛数据页
 experiments/**/solution.csv
 experiments/**/score_output.txt
+experiments/**/timing.json
 experiments/**/cases.csv
 experiments/**/diagnosis.csv
 experiments/**/predictions_post.csv

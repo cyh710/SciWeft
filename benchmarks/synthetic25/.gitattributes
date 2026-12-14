@@ -1,0 +1,4 @@
+raw/* -text
+raw/reports.json whitespace=cr-at-eol
+processed/* -text
+SHA256SUMS -text

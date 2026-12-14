@@ -1,0 +1,83 @@
+[
+  {
+    "id": "rill_heat",
+    "title": "Rill Observatory heat ledger",
+    "year": 2025,
+    "pages": [
+      "At Rill Observatory a heat meter sits after the exchange loop. Operators report delivered energy at that boundary and keep the boiler purchase ledger in a separate cabinet. The winter ledger records 630 MWh of delivered heat for the Rill east wing. Staff used manual meter readings when the telemetry cable was being replaced.",
+      "The east wing received 270 MWh of delivered heat in summer. The plant controller was installed in 2021 and replaced in 2024. A commissioning range between 66 and 74 degrees Celsius applies to the Rill supply temperature. This range describes the supply sensor; the return sensor has a separate calibration procedure."
+    ]
+  },
+  {
+    "id": "moss_factors",
+    "title": "Moss Authority accounting circular",
+    "year": 2025,
+    "pages": [
+      "Moss Authority publishes conversion factors for the Rill metering district. The official heat emissions factor for delivered heat is 0.14 tonnes CO2e per MWh. The circular applies this convention across seasons even if weather changes the order in which boilers are dispatched.",
+      "The reference household uses 9 MWh of delivered heat per winter in the Rill district. A household-equivalent calculation divides the district load by that reference. These reference households are statistical units; the authority cannot identify individual customer dwellings from a result."
+    ]
+  },
+  {
+    "id": "brass_test",
+    "title": "Brass Fen instrument bench notebook",
+    "year": 2023,
+    "pages": [
+      "Brass Fen tests telemetry beacons in the instrument room before releasing them to field crews. The Lark beacon draws 150 W in standby. Peak transmit power is logged separately because technicians disconnect the load bank during standby measurements. The older Thrush beacon draws 90 W in standby.",
+      "The Lark beacon was checked in 2023. A second bench trial found the Lark link acquisition delay varied between 8 and 13 seconds. Operators recorded each delay from the first wake pulse to the first authenticated frame. They did not record a time for the antenna installation itself."
+    ]
+  },
+  {
+    "id": "cedar_fleet",
+    "title": "Cedar Reach station commissioning book",
+    "year": 2024,
+    "pages": [
+      "Cedar Reach operates a beacon fleet at its tide stations. The deployment inventory lists 18 installed Lark beacons. Three spare mounts are stored at the workshop. The commissioning lead excluded spare mounts when reconciling the installed fleet with the supplier invoice.",
+      "The Lark beacons stayed in standby overnight during commissioning. For the October run the transmit amplifier remained disconnected on every Lark unit. A paper roster was signed at departure and on return. It gave no individual times for breaks taken by the crew."
+    ]
+  },
+  {
+    "id": "flint_pump",
+    "title": "Flint Hollow pump acceptance report",
+    "year": 2025,
+    "pages": [
+      "The Flint Hollow works tested the Heron pump with a calibrated transfer vessel. The Heron design flow is 35 cubic metres per minute at the selected setting. Pump input power was measured on another day with a less restrictive return line, and cannot stand in for flow.",
+      "The Heron winding resistance was 12 ohms at the reference temperature. The Heron electric drive uses a variable-speed controller. A bypass valve diverted water to the recovery sump while the operators prepared the metering vessel. The auditors reported the flow and the winding resistance for this particular drive."
+    ]
+  },
+  {
+    "id": "wren_schedule",
+    "title": "Wren Basin duty-cycle record",
+    "year": 2025,
+    "pages": [
+      "The Wren Basin shift log provides runtimes for the Heron pump. On the reference run the Heron pumping interval lasted 42 minutes. It ran at its design flow for that entire interval. A separate cleaning interval followed after the vessel had been disconnected.",
+      "The schedule assigns no pumping minutes to the cleaning interval. Valve inspection does not count as duty time. The log reports 17 minutes for the subsequent rinse of the floor, during which the Heron pump was turned off and water was supplied from a maintenance hose."
+    ]
+  },
+  {
+    "id": "oriole_pack",
+    "title": "Oriole Ridge storage qualification",
+    "year": 2024,
+    "pages": [
+      "Oriole Ridge qualified the Sable battery pack in an insulated chamber. Each complete discharge of the Sable pack delivered 320 kWh at the external terminals under the qualification conditions. Heat loss inside the chamber was tracked separately from delivered electrical energy.",
+      "The Sable chamber humidity was held between 41 and 47 percent. During the standard Sable discharge, the primary chamber door stayed closed. The inspection hatch was opened only after the recorder had been stopped. The exercise did not include a cost study or a material lifecycle assessment."
+    ]
+  },
+  {
+    "id": "copper_trials",
+    "title": "Copper Fold endurance sequence",
+    "year": 2025,
+    "pages": [
+      "Copper Fold ran the Sable battery using the Oriole qualification conditions. The endurance sequence comprised 8 complete discharges. Control staff counted a cycle only after the load drew a full discharge at the terminals. They excluded setup tests from the sequence.",
+      "One partial discharge occurred during setup. Unlike the later sequence, this setup ended before the pack had been fully discharged. The supervisor archived the event under a separate work order so it would not be mistaken for a complete endurance cycle."
+    ]
+  },
+  {
+    "id": "north_annex",
+    "title": "North Annex equipment comparison",
+    "year": 2022,
+    "pages": [
+      "North Annex is outside the Rill district and uses its own metering system. The west annex uses 630 kWh of heat in a representative workweek. That workweek is shorter than a heating season and the annex facilities contract uses different accounting categories.",
+      "The annex workshop houses an unrelated pump named Kite and a prototype battery named Slate. Kite flow was 53 cubic metres per minute under its acceptance conditions. Slate delivered 230 kWh per discharge. Names, units and test locations distinguish these measurements from installations in other districts."
+    ]
+  }
+]

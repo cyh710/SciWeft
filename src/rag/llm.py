@@ -98,16 +98,17 @@ def _extract_text(data: dict) -> str:
     return (choices[0].get("message", {}).get("content") or "").strip()
 
 
-def _cache_key(system: str, messages: list[dict], temperature: float, max_tokens: int) -> str:
+def _cache_key(system: str, messages: list[dict], temperature: float, max_tokens: int,
+               schema: dict | None = None) -> str:
     """缓存键含 base_url：换服务商/端点（如调试端点换回官方）旧缓存必须失效。"""
     return hashlib.sha256(json.dumps(
         {"u": BASE_URL, "m": MODEL, "k": KIND, "s": system, "msg": messages,
-         "t": temperature, "k2": max_tokens},
+         "t": temperature, "k2": max_tokens, **({"schema": schema} if schema else {})},
         ensure_ascii=False, sort_keys=True).encode()).hexdigest()
 
 
 def chat(messages: list[dict], system: str = "", max_tokens: int = 6000,
-         temperature: float | None = None) -> str:
+         temperature: float | None = None, *, schema: dict | None = None) -> str:
     """调用 LLM 并返回正文文本。带磁盘缓存、限流退避与预算自适应。
 
     temperature=None 时用 configure() 注入的 DEFAULT_TEMPERATURE（config 可配）。
@@ -115,7 +116,7 @@ def chat(messages: list[dict], system: str = "", max_tokens: int = 6000,
     global _last_call
     if temperature is None:
         temperature = DEFAULT_TEMPERATURE
-    cache = CACHE_DIR / f"{_cache_key(system, messages, temperature, max_tokens)}.json"
+    cache = CACHE_DIR / f"{_cache_key(system, messages, temperature, max_tokens, schema)}.json"
     if cache.exists():
         return json.loads(cache.read_text(encoding="utf-8"))["text"]
 
@@ -126,6 +127,11 @@ def chat(messages: list[dict], system: str = "", max_tokens: int = 6000,
     else:
         msgs = ([{"role": "system", "content": system}] if system else []) + messages
         payload = {"model": MODEL, "max_tokens": max_tokens, "temperature": temperature, "messages": msgs}
+        if schema:
+            payload["response_format"] = {
+                "type": "json_schema",
+                "json_schema": {"name": "scientific_answer", "schema": schema, "strict": True},
+            }
 
     last_err = None
     for attempt in range(MAX_RETRIES + 1):

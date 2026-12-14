@@ -119,6 +119,30 @@ def select_evidence(hits: list[Hit], chunks_by_id: dict[str, Chunk], strategy: s
     if not hits:
         return [], {}
 
+    if strategy == "ranked_passages":
+        # LexicalReranker supplies verbatim passages in rank order. Repeated windows
+        # in overlapping chunks of the same paper should only use one evidence slot.
+        kept_passages = []
+        passage_texts = {}
+        seen = set()
+        remaining = max_total_words
+        for hit in hits:
+            if len(kept_passages) >= n_evidence or remaining == 0:
+                break
+            text = hit.snippet.strip()
+            key = (hit.ref_id, text)
+            if not text or key in seen or hit.chunk_id in passage_texts:
+                continue
+            seen.add(key)
+            if remaining is not None:
+                words = text.split()
+                if len(words) > remaining:
+                    text = " ".join(words[:remaining])
+                remaining -= min(remaining, len(words))
+            kept_passages.append(hit)
+            passage_texts[hit.chunk_id] = text
+        return kept_passages, passage_texts
+
     if strategy in ("top_chunks", "top_chunks_dedup"):
         chosen = hits[:n_evidence]
     else:

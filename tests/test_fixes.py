@@ -103,6 +103,20 @@ def _hit(cid: str, rank: int = 1) -> Hit:
     return Hit(chunk_id=cid, ref_id=cid.split(":")[0], score=1.0, rank=rank, snippet="s")
 
 
+def test_model_blank_marker_clears_refs_and_numeric_zero_survives(monkeypatch):
+    from src.rag import generate
+    import json
+
+    payload = {"is_blank": "false", "answer_value": "is_blank", "ref_ids": ["paper", "paper"]}
+    monkeypatch.setattr(generate, "chat", lambda *a, **k: json.dumps(payload))
+    answer = generate.answer_question("q", [_hit("paper:0")], {}, unit_hint="MW")
+    assert answer.is_blank and answer.citation_ref_ids == [] and answer.unit == "MW"
+
+    payload["answer_value"] = 0
+    answer = generate.answer_question("q", [_hit("paper:0")], {}, unit_hint="MW")
+    assert not answer.is_blank and answer.value == "0" and answer.citation_ref_ids == ["paper"]
+
+
 # ------------------------------------------------------------------ pipeline.py
 def _cfg(**over):
     cfg = {

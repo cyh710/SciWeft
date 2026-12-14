@@ -22,11 +22,15 @@ from src.ingest.parse import parse_documents
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", required=True)
+    parser.add_argument("--data-root", type=Path, help="含 raw/ 与 processed/ 的独立数据目录")
     args = parser.parse_args()
 
     cfg = yaml.safe_load((REPO / args.config).read_text(encoding="utf-8"))
     raw = REPO / cfg["data"]["raw_dir"]
     processed = REPO / cfg["data"]["processed_dir"]
+    if args.data_root:
+        raw = args.data_root.resolve() / "raw"
+        processed = args.data_root.resolve() / "processed"
 
     parse_documents(raw / "metadata.csv", raw / "corpus", processed / "pages")
     chunks = chunk_pages_dir(
