@@ -4,6 +4,14 @@
 
 原作者的历史提交公榜为 0.867（submission 57688803）。[原始实验](docs/EXPERIMENTS.md) · [原始提交说明](WRITEUP.md)
 
+## 完整语料评测
+
+在官方 245 道训练题中按种子 42 固定 50 道开发题。122 篇文献均已解析，共 2,868 块。使用 Qwen2.5-7B-Instruct Q4_K_M 和官方评分器时，单轮 [grounded_context](configs/grounded_context.yaml) 得 0.3875。开启 [grounded_retry](configs/grounded_retry.yaml) 后，首次拒答或格式错误会触发一次完整块重读。开发分升至 0.4285，引用 F1 从 0.5627 升至 0.6227，正确值从 15 个增至 17 个。唯一一道不可回答题发生误答。开发集参与了方案选择。
+
+```bash
+python scripts/run_eval.py --config configs/grounded_retry.yaml --data-root DATA --split dev --scorer DATA/raw/Score.py --benchmark
+```
+
 ## 本地演示
 
 安装依赖后，在仓库根目录运行下面的命令，打开 [本机演示](http://127.0.0.1:8766/)。附带的 9 篇虚构报告和 25 道合成题支持离线试用。
@@ -18,7 +26,7 @@ python scripts/demo.py
 python scripts/ask.py "What was the Heron winding resistance at the reference temperature?" --unit ohms --data-root benchmarks/synthetic25 --show 1
 ```
 
-本分支新增倒排 BM25、局部窗口重排、编号证据引用和上述演示。245 个查询的独立计时中，倒排检索的批次中位耗时从 11.526 秒降至 0.106 秒，前 50 个命中逐项一致。官方 50 题开发集上的本机最佳配置得分为 0.3553。详见 [RAG 实战与复现](docs/RAG-LAB.md)。
+本分支新增倒排 BM25、局部窗口重排和编号证据引用。在早期 118 篇语料上独立计时，245 个查询的批次中位耗时从 11.526 秒降至 0.106 秒，前 50 个命中逐项一致。详见 [RAG 实战与复现](docs/RAG-LAB.md)。
 
 ## 原始提交管线
 

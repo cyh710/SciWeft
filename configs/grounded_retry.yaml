@@ -1,0 +1,25 @@
+run_name: grounded-retry
+data:
+  raw_dir: data/raw
+  processed_dir: data/processed
+corpus:
+  chunk_size_tokens: 500
+  chunk_overlap_tokens: 50
+retrieval:
+  method: bm25_indexed
+  top_k: 50
+  evidence_strategy: ranked_passages
+  evidence_k: 10
+rerank:
+  enabled: true
+  method: lexical
+  context_words: 64
+  top_k_after: 16
+augment:
+  enabled: false
+generation:
+  reader: grounded
+  retry_chunks: 6
+  temperature: 0
+  max_retries: 2
+  cache_dir: cache/llm

@@ -45,6 +45,38 @@ def test_cache_discriminates_structured_responses():
     assert llm._cache_key("x", [], 0, 256) != llm._cache_key("x", [], 0, 256, {"type": "object"})
 
 
+@pytest.mark.parametrize("first,second,expected,calls", [
+    ("4", "7", "4", 1),
+    ("is_blank", "7", "7", 2),
+    ("is_blank", "is_blank", "is_blank", 2),
+    ("malformed", "7", "7", 2),
+])
+def test_retry_preserves_the_evidence_used_for_the_final_answer(monkeypatch, first, second, expected, calls):
+    chunks = [Chunk("a:0", "a", "Wind load was 4 MW."), Chunk("b:0", "b", "Solar load was 7 MW.")]
+    cfg = {"retrieval": {"method": "bm25_indexed", "top_k": 2},
+           "generation": {"reader": "grounded", "retry_chunks": 2}}
+    pipe = QAPipeline(cfg, chunks)
+    hits = [Hit("a:0", "a", 2, 1)]
+    monkeypatch.setattr(pipe.retriever, "retrieve", lambda *a, **kw: [*hits, Hit("b:0", "b", 1, 2)])
+    requests = []
+
+    def respond(messages, **kwargs):
+        requests.append(messages)
+        value = first if len(requests) == 1 else second
+        if value == "malformed":
+            return "bad JSON"
+        return json.dumps({"value": value, "passages": [len(requests)], "explanation": "Stated load."})
+
+    monkeypatch.setattr(grounded, "chat", respond)
+    ans, shown, texts = pipe.read_with_retry("Solar load?", hits, {"a:0": "4 MW."}, "MW")
+    assert len(requests) == calls and ans.value == expected
+    assert [h.chunk_id for h in shown] == list(texts)
+    if expected == "7":
+        assert ans.citation_ref_ids == ["b"] and ans.evidence == texts["b:0"]
+    if expected == "is_blank":
+        assert not ans.citation_ref_ids
+
+
 @pytest.mark.parametrize("raw,expected", [("17%", "17"), ("1.2 to 4.5 percent", "(1.2,4.5)"), ("GW", "is_blank")])
 def test_unit_echo_and_range(monkeypatch, raw, expected):
     monkeypatch.setattr(grounded, "chat", lambda *a, **kw: json.dumps(

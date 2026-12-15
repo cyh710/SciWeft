@@ -51,7 +51,8 @@ def recover_measurement(question, passages, texts, target):
                   explanation="Recovered the only matching measurement in the retrieved sentences.")
 
 
-def read_grounded(question: str, hits: list[Hit], texts: dict[str, str], unit: str) -> Answer:
+def read_grounded(question: str, hits: list[Hit], texts: dict[str, str], unit: str,
+                  *, retry: bool = False) -> Answer:
     passages = [h for h in hits if texts.get(h.chunk_id, "").strip()]
     if not passages:
         return fallback_answer(unit, "No evidence retrieved.")
@@ -68,7 +69,16 @@ def read_grounded(question: str, hits: list[Hit], texts: dict[str, str], unit: s
     }
     excerpts = [f"[{i}] {h.ref_id}: {texts[h.chunk_id]}" for i, h in enumerate(passages, 1)]
     user = "\n\n".join(excerpts) + f"\n\nQuestion: {question}\nTarget unit: {target}"
-    raw = chat([{"role": "user", "content": user}], system=PROMPT, max_tokens=256, schema=schema)
+    prompt = PROMPT
+    if retry:
+        schema["properties"]["passages"]["maxItems"] = min(len(passages), 4)
+        prompt += """
+Read the complete paragraphs, including table headers and footnotes.
+Identify the exact subject and period and check the target unit. Resolve comparisons or
+compute derived numbers when all required inputs are present. For a true/false question,
+check the assertion against the passage. Missing evidence alone does not imply false.
+Quote passage IDs once each, and give a reason in at most 30 words."""
+    raw = chat([{"role": "user", "content": user}], system=prompt, max_tokens=256, schema=schema)
     try:
         obj = json.loads(raw)
         value, ids, reason = obj["value"], obj["passages"], obj["explanation"]

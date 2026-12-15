@@ -76,6 +76,11 @@ class QAPipeline:
         self.augment_strategies = aug_cfg.get("strategies", [])
         gen = cfg.get("generation", {})
         self.reader = gen.get("reader", "json")
+        self.retry_chunks = gen.get("retry_chunks", 0)
+        if type(self.retry_chunks) is not int or self.retry_chunks < 0:
+            raise ValueError("generation.retry_chunks must be a nonnegative integer")
+        if self.retry_chunks and self.reader != "grounded":
+            raise ValueError("generation.retry_chunks requires the grounded reader")
         if self.reader not in ("json", "local", "grounded"):
             raise ValueError(f"Unknown generation.reader: {self.reader!r}")
         self.extract_direct = gen.get("extract_direct", False)
@@ -103,7 +108,29 @@ class QAPipeline:
         """单题全链路：增强 RRF 融合 -> 重排 -> 证据窗口 -> 生成。失败由调用方兜底。"""
         hits = self.retrieve(question)
         ev_hits, ev_texts = select_evidence(hits, self.chunks_by_id, **self.ev_cfg)
-        return self.read(question, ev_hits, ev_texts, unit_hint)
+        ans, _, _ = self.read_with_retry(question, ev_hits, ev_texts, unit_hint)
+        return ans
+
+    def read_with_retry(self, question, hits, texts, unit_hint):
+        """Return the answer together with the exact passages used by its reader."""
+        ans = self.read(question, hits, texts, unit_hint)
+        if not self.retry_chunks or not ans.is_blank or not hits:
+            return ans, hits, texts
+        # Preserve the first two high-scoring chunks, then revisit the original
+        # retrieval ranking. This broadens context without adding a query rewrite.
+        raw = self.retriever.retrieve(question, top_k=self.top_k, **self.retrieve_kwargs)
+        unique = {}
+        for hit in hits[:2] + raw:
+            unique.setdefault(hit.chunk_id, hit)
+        expanded, full_texts = select_evidence(
+            list(unique.values()), self.chunks_by_id, strategy="top_chunks",
+            n_evidence=self.retry_chunks, keep_neighbors=False,
+        )
+        if not expanded or (list(full_texts.items()) == list(texts.items())):
+            return ans, hits, texts
+        from src.rag.grounded import read_grounded
+        retry = read_grounded(question, expanded, full_texts, unit_hint, retry=True)
+        return retry, expanded, full_texts
 
     def read(self, question: str, ev_hits: list[Hit], ev_texts: dict[str, str],
              unit_hint: str = "") -> Answer:

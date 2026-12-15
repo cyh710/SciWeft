@@ -72,7 +72,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     sources = {"sample": load_corpus(REPO / "benchmarks/synthetic25", "fast_local.yaml")}
     if args.data_root:
-        sources["research"] = load_corpus(args.data_root, "grounded_context.yaml")
+        sources["research"] = load_corpus(args.data_root, "grounded_retry.yaml")
     with HTTPServer(("127.0.0.1", args.port), Handler) as http:
         http.sources = sources
         print(f"http://127.0.0.1:{http.server_port}", flush=True)

@@ -23,7 +23,9 @@ def inspect_question(pipe, metadata, question, unit, retrieve_only=False):
     hits = pipe.retrieve(question)
     selected, texts = select_evidence(hits, pipe.chunks_by_id, **pipe.ev_cfg)
     ready = perf_counter()
-    answer = None if retrieve_only else pipe.read(question, selected, texts, unit)
+    answer = None
+    if not retrieve_only:
+        answer, selected, texts = pipe.read_with_retry(question, selected, texts, unit)
     end = perf_counter()
     cited = set(answer.citation_ref_ids) if answer else set()
     quotes = []
