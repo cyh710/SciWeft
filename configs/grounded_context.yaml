@@ -19,6 +19,7 @@ augment:
   enabled: false
 generation:
   reader: grounded
+  extract_direct: true
   temperature: 0
   max_retries: 2
   cache_dir: cache/llm

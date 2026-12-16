@@ -1,0 +1,25 @@
+run_name: grounded-cross-small
+data:
+  raw_dir: data/raw
+  processed_dir: data/processed
+corpus:
+  chunk_size_tokens: 500
+  chunk_overlap_tokens: 50
+retrieval:
+  method: bm25_indexed
+  top_k: 50
+  evidence_strategy: top_chunks
+  evidence_k: 4
+  keep_neighbor_chunks: false
+rerank:
+  enabled: true
+  method: cross_encoder
+  model: cross-encoder/ms-marco-MiniLM-L-6-v2
+  top_k_after: 8
+augment:
+  enabled: false
+generation:
+  reader: grounded
+  extract_direct: true
+  temperature: 0
+  max_retries: 2

@@ -1,0 +1,27 @@
+run_name: deepseek-original-reproduction
+data:
+  raw_dir: data/raw
+  processed_dir: data/processed
+corpus:
+  chunk_size_tokens: 500
+  chunk_overlap_tokens: 50
+retrieval:
+  method: bm25_indexed
+  top_k: 50
+  evidence_strategy: top_chunks
+  evidence_k: 8
+  keep_neighbor_chunks: true
+  neighbor_words: 0
+rerank:
+  enabled: true
+  method: cross_encoder
+  model: cross-encoder/ms-marco-MiniLM-L-6-v2
+  top_k_after: 16
+augment:
+  enabled: true
+  strategies: [expansion]
+  max_query_variants: 3
+generation:
+  temperature: 0
+  max_retries: 5
+  cache_dir: cache/llm-deepseek

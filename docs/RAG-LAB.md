@@ -12,6 +12,8 @@
 
 研究文献示例问的是 GPT-3 训练耗电量。一次本机回答为 1,287 MWh，引用 `jegham2025`。点击“查看原文”，检查是在引用前人结果还是报告独立测量。页面标出的主块页码是可能的页码范围，引用匹配表示文本确实出现在该块中。科学结论的适用范围仍需核对。
 
+原作者的 0.862 私榜成绩使用 `deepseek-flash` API、查询 Expansion、BM25、Cross-Encoder 和 122 篇文献。本机 `.env` 当前是 mock 地址，DeepSeek key 检查返回 HTTP 401，之前的本地成绩不能代表 DeepSeek 的效果。更新本机 key 后先运行 `python scripts/check_llm.py --env D:/SciWeft/.env`，再用 `configs/deepseek_original.yaml` 做同一开发集对照。密钥只保存在本机 `.env`。
+
 ## RAG 的数据流
 
 RAG 即检索增强生成。对于一条新问题，先查文献，把查到的原文和问题一起送入生成模型。替换语料后重建索引即可更新知识来源。这里没有训练生成模型的权重。

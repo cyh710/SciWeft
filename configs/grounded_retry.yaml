@@ -19,6 +19,7 @@ augment:
   enabled: false
 generation:
   reader: grounded
+  extract_direct: true
   retry_chunks: 6
   temperature: 0
   max_retries: 2

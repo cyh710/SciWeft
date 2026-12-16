@@ -19,6 +19,46 @@ supporting integer IDs. explanation is a short sentence giving the reason or cal
 When the sources are insufficient use value "is_blank" and an empty array."""
 
 
+def recover_unique_direct(question: str, passages: list[Hit], texts: dict[str, str], target: str) -> Answer | None:
+    """Recover one source measurement when a model value is malformed."""
+    if target in ("", "is_blank", "nan") or _COMPLEX.search(question):
+        return None
+    if not re.match(r"^\s*(?:what\b|how\s+(?:many|much)\b)", question, re.I):
+        return None
+    required, topics = _subjects(question, target)
+    if not topics:
+        return None
+    quantity = _quantity_pattern(target)
+    candidates: list[tuple[object, str, str, str]] = []
+    for hit in passages:
+        raw = texts.get(hit.chunk_id, hit.snippet).replace("U.S. ", "U.S\x00")
+        clauses = [part.replace("U.S\x00", "U.S. ") for part in _SENTENCES.split(raw)]
+        for clause in clauses:
+            for match in quantity.finditer(clause):
+                context = clause[max(0, match.start() - 800):match.end() + 300].strip()
+                if not all(name.search(context) for name in required):
+                    continue
+                if len(topics & _terms(context)) / max(1, len(topics)) < 0.5:
+                    continue
+                if re.search(r"\b(?:not|never|less than|more than|between|up to|at least)\b", context, re.I):
+                    continue
+                try:
+                    value = _decimal(match.group("value")) * _unit(match.group("unit"))[1] / _unit(target)[1]
+                except ValueError:
+                    continue
+                candidates.append((value, hit.ref_id, context, match.group("value")))
+    unique = {(value, ref): (context, literal) for value, ref, context, literal in candidates}
+    values = {value for value, _ in unique}
+    if len(values) != 1:
+        return None
+    value, ref = next(iter(unique))
+    context, literal = unique[(value, ref)]
+    shown = format(value.normalize(), "f") if value else "0"
+    return Answer(question_id="", value=shown, unit=target, citation_ref_ids=[ref], evidence=context,
+                  answer_text=f"{shown} {target}.",
+                  explanation=f"The retrieved source states {literal} {target} in the matching passage.")
+
+
 def recover_measurement(question, passages, texts, target):
     """Recover one explicitly stated, subject-matched reading after a format error."""
     if _COMPLEX.search(question):
@@ -57,6 +97,7 @@ def read_grounded(question: str, hits: list[Hit], texts: dict[str, str], unit: s
     if not passages:
         return fallback_answer(unit, "No evidence retrieved.")
     target = unit.strip() if unit and unit.strip() not in ("", "nan") else "is_blank"
+    direct_source = recover_unique_direct(question, passages, texts, target)
     schema = {
         "type": "object",
         "properties": {
@@ -86,6 +127,8 @@ Quote passage IDs once each, and give a reason in at most 30 words."""
             raise ValueError
         value = value.strip()
         if not value or value.lower() in ("is_blank", "null", "unknown"):
+            if direct_source:
+                return direct_source
             return fallback_answer(target, reason.strip() or "Insufficient evidence.")
         if re.search(r"[<>~]", value) or not reason.strip():
             raise ValueError
@@ -99,10 +142,14 @@ Quote passage IDs once each, and give a reason in at most 30 words."""
             recovered = recover_measurement(question, passages, texts, target)
             if recovered:
                 return recovered
+            if direct_source:
+                return direct_source
             raise ValueError
         if not ids or any(type(i) is not int or not 1 <= i <= len(passages) for i in ids):
             raise ValueError
     except (ValueError, KeyError, TypeError):
+        if direct_source:
+            return direct_source
         return fallback_answer(target, "[parse-failed] Invalid value or evidence IDs.")
     chosen = [passages[i - 1] for i in dict.fromkeys(ids)]
     refs = list(dict.fromkeys(h.ref_id for h in chosen))

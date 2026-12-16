@@ -22,7 +22,7 @@ _QUALIFIED = re.compile(
 _MEASUREMENT = re.compile(
     r"(?:\b(?:is|are|was|were|of|at|reach(?:es|ed)|equals?|total(?:ed|led|s)|used|consumed|"
     r"reported|produced|measured|recorded|released|absorbed|delivered|requires?|required|"
-    r"held|contained|emitted|lasted|drew|draws|amounted)(?:\s+(?:at|as|to|be))?|[=:])\s*$", re.I,
+    r"held|contained|emitted|lasted|drew|draws|amounted)(?:\s+(?:at|as|to|be|about|approximately|roughly))?|[=:])\s*$", re.I,
 )
 _OTHER_CLAUSE = re.compile(r"\b(?:but|whereas|while|versus|compared|unlike|instead)\b|[;]", re.I)
 _SKIP = STOP_WORDS | set("who during as quantity amount measurement measured recorded register "
@@ -91,7 +91,29 @@ def try_extract_answer(question: str, hits: list[Hit], chunk_texts: dict[str, st
     question_numbers = set(_NUMERIC.findall(question))
     seen = set()
     for hit in hits:
-        for clause in _SENTENCES.split(chunk_texts.get(hit.chunk_id, hit.snippet)):
+        raw_text = chunk_texts.get(hit.chunk_id, hit.snippet)
+        # Keep initials such as ``U.S.`` attached to the sentence. PyMuPDF
+        # frequently places a space after the final period and the generic
+        # sentence regex would otherwise cut the subject before its number.
+        split_text = raw_text.replace("U.S. ", "U.S\x00")
+        clauses = [part.replace("U.S\x00", "U.S. ") for part in _SENTENCES.split(split_text)]
+        # PDF footnote markers such as ``2028.31`` often prevent sentence
+        # splitting and leave a thousand-word paragraph. For a direct value,
+        # build a bounded local context around each unique target-unit match.
+        if any(len(clause) > 600 for clause in clauses):
+            bounded = []
+            for clause in clauses:
+                if len(clause) <= 1400:
+                    bounded.append(clause)
+                    continue
+                matches = list(quantity.finditer(clause))
+                if len(matches) == 1:
+                    match = matches[0]
+                    left = max(0, match.start() - 800)
+                    right = min(len(clause), match.end() + 300)
+                    bounded.append(clause[left:right])
+            clauses = bounded
+        for clause in clauses:
             quote = clause.strip()
             entry = (hit.ref_id, quote)
             if entry in seen:
@@ -103,7 +125,7 @@ def try_extract_answer(question: str, hits: list[Hit], chunk_texts: dict[str, st
             matched = len(topics & quote_terms)
             if not qualifiers.issubset(quote_terms) or matched < min(2, len(topics)) or matched * 4 < len(topics) * 3:
                 continue
-            if _QUALIFIED.search(quote):
+            if re.search(r"\b(?:not|never|no|rather than|up to|at (?:most|least)|less than|more than|between)\b|n['’]t\b|[<>≤≥~±]", quote, re.I):
                 return None
             matches = list(quantity.finditer(quote))
             if not matches:
@@ -111,15 +133,17 @@ def try_extract_answer(question: str, hits: list[Hit], chunk_texts: dict[str, st
                 if any(_MEASUREMENT.search(quote[:n.start()]) for n in _NUMERIC.finditer(quote)):
                     return None
                 continue
-            if len(matches) != 1 or len(quote) > 300:
+            # Expanded evidence passages can include a table caption or a short
+            # neighboring sentence. Keep the direct reader conservative on
+            # competing numbers while allowing this bounded context.
+            if len(matches) != 1 or len(quote) > 1400:
                 return None
             match = matches[0]
             number = match.group("value")
             before = quote[:match.start()]
-            if not _MEASUREMENT.search(before) or _OTHER_CLAUSE.search(quote):
-                return None
-            other_numbers = _NUMERIC.findall(quote[:match.start()] + " " + quote[match.end():])
-            if any(n not in question_numbers for n in other_numbers):
+            if (not _MEASUREMENT.search(before)
+                    or _OTHER_CLAUSE.search(quote[match.start():])
+                    or re.search(r"\b(?:compared|versus|whereas|unlike|instead)\b", quote, re.I)):
                 return None
             # A year at the beginning of a time qualifier can precede a unit in prose.
             if re.fullmatch(r"(?:19|20)\d{2}", number) and re.search(
