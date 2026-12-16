@@ -20,7 +20,7 @@ from src.rag.pipeline import QAPipeline
 
 def inspect_question(pipe, metadata, question, unit, retrieve_only=False):
     start = perf_counter()
-    hits = pipe.retrieve(question)
+    hits = pipe.retrieve(question, expand=not retrieve_only)
     selected, texts = select_evidence(hits, pipe.chunks_by_id, **pipe.ev_cfg)
     ready = perf_counter()
     answer = None
@@ -60,7 +60,7 @@ def main():
     parser.add_argument("--unit", default="")
     parser.add_argument("--config", default="configs/fast_local.yaml")
     parser.add_argument("--data-root", type=Path)
-    parser.add_argument("--retrieve-only", action="store_true", help="仅检索与重排，配置中的查询增强仍可调用模型")
+    parser.add_argument("--retrieve-only", action="store_true", help="只使用本地检索与重排，跳过 API 扩展和生成")
     parser.add_argument("--json", action="store_true")
     parser.add_argument("--show", type=int, default=3, help="至少显示排名靠前的这些片段，并显示被引用文档的片段")
     args = parser.parse_args()

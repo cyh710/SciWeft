@@ -79,17 +79,17 @@ class QAPipeline:
         self.retry_chunks = gen.get("retry_chunks", 0)
         if type(self.retry_chunks) is not int or self.retry_chunks < 0:
             raise ValueError("generation.retry_chunks must be a nonnegative integer")
-        if self.retry_chunks and self.reader != "grounded":
-            raise ValueError("generation.retry_chunks requires the grounded reader")
-        if self.reader not in ("json", "local", "grounded"):
+        if self.retry_chunks and self.reader not in ("grounded", "review"):
+            raise ValueError("generation.retry_chunks requires a grounded or review reader")
+        if self.reader not in ("json", "local", "grounded", "review"):
             raise ValueError(f"Unknown generation.reader: {self.reader!r}")
         self.extract_direct = gen.get("extract_direct", False)
         llm.configure(cache_dir=gen.get("cache_dir"), max_retries=gen.get("max_retries"),
                       temperature=gen.get("temperature"))
 
-    def retrieve(self, question: str) -> list[Hit]:
+    def retrieve(self, question: str, *, expand: bool = True) -> list[Hit]:
         """检索并重排候选，供问答与证据窗口评估共用。"""
-        if self.augment_enabled:
+        if expand and self.augment_enabled:
             variants = (augment_queries_adaptive(question) if self.augment_strategies == ["adaptive"]
                         else augment_queries(question, self.augment_strategies))
             hit_lists = [self.retriever.retrieve(v["text"], top_k=self.top_k, **self.retrieve_kwargs)
@@ -119,6 +119,25 @@ class QAPipeline:
         # Preserve the first two high-scoring chunks, then revisit the original
         # retrieval ranking. This broadens context without adding a query rewrite.
         raw = self.retriever.retrieve(question, top_k=self.top_k, **self.retrieve_kwargs)
+        if self.reader == "review":
+            # Add new sources in the original BM25 order, including full neighboring context.
+            unique_refs = {h.ref_id for h in hits}
+            extra = []
+            for hit in raw:
+                if hit.ref_id in unique_refs:
+                    continue
+                extra.append(hit)
+                unique_refs.add(hit.ref_id)
+                if len(extra) == self.retry_chunks:
+                    break
+            if not extra:
+                return ans, hits, texts
+            expanded, full_texts = select_evidence(
+                hits[:3] + extra, self.chunks_by_id, strategy="top_chunks_dedup",
+                n_evidence=3 + len(extra), keep_neighbors=True,
+            )
+            retry = self.read(question, expanded, full_texts, unit_hint)
+            return retry, expanded, full_texts
         unique = {}
         for hit in hits[:2] + raw:
             unique.setdefault(hit.chunk_id, hit)
@@ -146,6 +165,8 @@ class QAPipeline:
         if self.reader == "grounded":
             from src.rag.grounded import read_grounded
             return read_grounded(question, ev_hits, ev_texts, unit_hint)
+        if self.reader == "review":
+            return answer_question(question, ev_hits, ev_texts, unit_hint=unit_hint, review_sources=True)
         return answer_question(question, ev_hits, ev_texts, unit_hint=unit_hint)
 
 

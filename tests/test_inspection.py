@@ -45,6 +45,45 @@ def test_cache_discriminates_structured_responses():
     assert llm._cache_key("x", [], 0, 256) != llm._cache_key("x", [], 0, 256, {"type": "object"})
 
 
+def test_inspect_retrieval_only_never_calls_expansion_or_generation(monkeypatch):
+    from src.rag import pipeline
+
+    def unexpected(*args, **kwargs):
+        pytest.fail("Retrieval-only mode called the LLM")
+
+    monkeypatch.setattr(pipeline, "augment_queries", unexpected)
+    monkeypatch.setattr(pipeline, "answer_question", unexpected)
+    cfg = {"retrieval": {"method": "bm25_indexed", "top_k": 3},
+           "augment": {"enabled": True, "strategies": ["expansion"]},
+           "generation": {"reader": "review"}}
+    chunks = [Chunk(f"{i}:0", str(i), text) for i, text in enumerate(["wind", "solar", "pump"])]
+    report = inspect_question(QAPipeline(cfg, chunks), {}, "wind", "", retrieve_only=True)
+    assert report["answer"] is None
+    assert [p["ref_id"] for p in report["passages"]] == ["0"]
+
+
+def test_review_retries_unavailable_reference_with_new_sources_once(monkeypatch):
+    from src.rag import generate
+
+    chunks = [Chunk(f"{doc}:0", doc, doc + " data") for doc in ("a", "b", "c")]
+    cfg = {"retrieval": {"method": "bm25_indexed", "top_k": 3},
+           "generation": {"reader": "review", "retry_chunks": 1}}
+    pipe = QAPipeline(cfg, chunks)
+    hits = [Hit(c.chunk_id, c.ref_id, 1, i) for i, c in enumerate(chunks, 1)]
+    monkeypatch.setattr(pipe.retriever, "retrieve", lambda *a, **kw: hits)
+    calls = []
+
+    def reply(messages, system):
+        calls.append(messages[0]["content"])
+        return json.dumps({"answer_value": "False", "ref_ids": ["b"], "explanation": "Contradicted."})
+
+    monkeypatch.setattr(generate, "chat", reply)
+    answer, selected, _ = pipe.read_with_retry("True or False: X", hits[:1], {"a:0": "a data"}, "")
+    assert len(calls) == 2 and "ref_id=b" not in calls[0] and "ref_id=b" in calls[1]
+    assert [h.ref_id for h in selected] == ["a", "b"]
+    assert answer.citation_ref_ids == ["b"] and answer.value == "0"
+
+
 @pytest.mark.parametrize("first,second,expected,calls", [
     ("4", "7", "4", 1),
     ("is_blank", "7", "7", 2),

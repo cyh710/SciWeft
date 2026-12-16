@@ -37,7 +37,8 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/":
             self.send_body((REPO / "scripts/demo.html").read_bytes(), "text/html")
         elif self.path == "/corpora":
-            summary = {name: {"documents": len({c.ref_id for c in pipe.chunks_by_id.values()}),
+            summary = {name: {"profile": pipe.cfg["run_name"],
+                              "documents": len({c.ref_id for c in pipe.chunks_by_id.values()}),
                               "chunks": len(pipe.chunks_by_id)} for name, (pipe, _) in self.server.sources.items()}
             self.send_body(json.dumps(summary).encode())
         else:
@@ -68,11 +69,12 @@ class Handler(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data-root", type=Path, help="Optional research corpus with raw/ and processed/ folders")
+    parser.add_argument("--config", default="deepseek_optimized.yaml", help="Research profile in configs/")
     parser.add_argument("--port", type=int, default=8766)
     args = parser.parse_args()
     sources = {"sample": load_corpus(REPO / "benchmarks/synthetic25", "fast_local.yaml")}
     if args.data_root:
-        sources["research"] = load_corpus(args.data_root, "grounded_retry.yaml")
+        sources["research"] = load_corpus(args.data_root, args.config)
     with HTTPServer(("127.0.0.1", args.port), Handler) as http:
         http.sources = sources
         print(f"http://127.0.0.1:{http.server_port}", flush=True)

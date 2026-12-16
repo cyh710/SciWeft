@@ -23,7 +23,8 @@ import requests
 from dotenv import load_dotenv
 
 REPO = Path(__file__).resolve().parents[2]
-load_dotenv(REPO / ".env")
+ENV_FILE = Path(os.environ.get("SCIWEFT_ENV_FILE") or REPO / ".env")
+load_dotenv(ENV_FILE, encoding="utf-8-sig")
 
 BASE_URL = os.environ.get("LLM_BASE_URL", "").rstrip("/")
 API_KEY = os.environ.get("LLM_API_KEY", "")

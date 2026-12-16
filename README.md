@@ -4,12 +4,27 @@
 
 原作者的历史提交公榜为 0.867（submission 57688803）。[原始实验](docs/EXPERIMENTS.md) · [原始提交说明](WRITEUP.md)
 
-## 完整语料评测
+## DeepSeek 完整语料评测
 
-在官方 245 道训练题中按种子 42 固定 50 道开发题。122 篇文献均已解析，共 2,868 块。使用 Qwen2.5-7B-Instruct Q4_K_M 和官方评分器时，单轮 [grounded_context](configs/grounded_context.yaml) 得 0.3875。开启 [grounded_retry](configs/grounded_retry.yaml) 后，首次拒答或格式错误会触发一次完整块重读。开发分升至 0.4285，引用 F1 从 0.5627 升至 0.6227，正确值从 15 个增至 17 个。唯一一道不可回答题发生误答。开发集参与了方案选择。
+研究入口默认使用 [deepseek_optimized.yaml](configs/deepseek_optimized.yaml)。查询扩展和生成由 `deepseek-flash` 执行，倒排 BM25、RRF、MiniLM Cross-Encoder 和证据组装在本机运行。
+
+在 245 道官方训练题中按种子 42 固定 50 道开发题，使用 122 篇文献、2,868 个块和同一份官方评分器。每组从空响应缓存开始。开发集参与了调试和方案选择，以下为本地单轮结果。
+
+| 方案 | 答案值正确 | 引用 F1 | 总分 | 50 题管线耗时 |
+|---|---:|---:|---:|---:|
+| [原路线复现](configs/deepseek_original.yaml) | 41/50 | 0.7733 | 0.8187 | 633.2 秒 |
+| [去重、来源审查与补检索](configs/deepseek_optimized.yaml) | 43/50 | 0.8133 | **0.8577** | 984.3 秒 |
+
+逐题按官方评分器重算，优化版 7 题涨分、4 题降分、39 题持平。按题目配对有放回抽样 10,000 次（NumPy 种子 42），平均分差为 +0.0390，百分位法 95% 区间为 [−0.0217, +0.1080]。区间跨过零，尚需在独立题集上验证收益。
+
+优化版保留重排前八个主块，合并重复邻块，在原正文预算内从前 24 个候选补入其他来源。首次拒答或未给出合法引用时，最多保留三个主块并从原查询的 BM25 排名补入至多五篇新文献，重读一次。生成提示要求核对统计对象、年份、分母和原始出处。唯一一道不可回答题从误答变为正确拒答，表格题两组均为 7/7，数学分项从 0.5933 降到 0.5733。该实验同时改变多项设置，不能单独归因于其中一项。
+
+将 `DATA` 替换为含 `raw/` 和 `processed/` 的数据根目录。按 [.env.example](.env.example) 配置仓库根目录的本地 `.env`，或用环境变量 `SCIWEFT_ENV_FILE` 指向外部配置文件。已有环境变量优先。API 调用按提供商计费。
 
 ```bash
-python scripts/run_eval.py --config configs/grounded_retry.yaml --data-root DATA --split dev --scorer DATA/raw/Score.py --benchmark
+python scripts/check_llm.py
+python scripts/run_eval.py --config configs/deepseek_original.yaml --data-root DATA --split dev --scorer DATA/raw/Score.py --benchmark
+python scripts/run_eval.py --config configs/deepseek_optimized.yaml --data-root DATA --split dev --scorer DATA/raw/Score.py --benchmark
 ```
 
 ## 本地演示
@@ -20,7 +35,7 @@ python scripts/run_eval.py --config configs/grounded_retry.yaml --data-root DATA
 python scripts/demo.py
 ```
 
-添加 `--data-root <数据目录>` 可以在页面切换到研究语料，查看检索结果、引用、主块页码和分阶段耗时。模型问答需要支持 JSON Schema 的 OpenAI 兼容服务。命令行也可以直接提问。
+添加 `--data-root <数据目录>` 可以在页面切换到研究语料，查看检索结果、引用、主块页码和分阶段耗时。研究问答使用 DeepSeek，勾选“仅检索”会跳过 API 查询扩展和生成。命令行也可以直接提问。
 
 ```bash
 python scripts/ask.py "What was the Heron winding resistance at the reference temperature?" --unit ohms --data-root benchmarks/synthetic25 --show 1
@@ -74,7 +89,7 @@ python scripts/ask.py "What was the Heron winding resistance at the reference te
 ```bash
 # 0) Python 3.13；pip install -r requirements.txt
 # 1) 比赛数据（本仓库不含，官方规则 §7 禁止再分发；需在比赛页接受规则）：
-printf 'KAGGLE_API_TOKEN=KGAT_你的令牌\nLLM_API_KEY=你的DeepSeek密钥\nLLM_BASE_URL=https://api.deepseek.com\nLLM_MODEL=deepseek-flash\nLLM_KIND=openai\n' > .env
+# 按 .env.example 配置 DeepSeek，在环境变量中设置 KAGGLE_API_TOKEN
 pip install kaggle
 python scripts/download_competition_data.py   # 6 个官方文件（含官方 Score.py）→ data/raw/
 python scripts/download_corpus.py             # 122 篇语料 PDF，限速 5s/篇 + 断点续传

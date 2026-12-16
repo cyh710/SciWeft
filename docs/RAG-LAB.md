@@ -1,6 +1,6 @@
 # 从一个问题读懂 SciWeft
 
-第一次展示时，先问一句能在原文中查到答案的问题，接着把设备名换掉。观众可以同时看到答案、证据和系统在什么条件下拒答。下文的实验均使用本地模型或程序抽取，原作者的历史成绩见 [WRITEUP](../WRITEUP.md)。
+研究入口使用 DeepSeek Flash。当前的同模型对照和复现命令见 [README](../README.md#deepseek-完整语料评测)。下文记录早期本地模型与程序抽取实验，原作者的历史成绩见 [WRITEUP](../WRITEUP.md)。
 
 ## 三分钟演示
 
@@ -12,7 +12,7 @@
 
 研究文献示例问的是 GPT-3 训练耗电量。一次本机回答为 1,287 MWh，引用 `jegham2025`。点击“查看原文”，检查是在引用前人结果还是报告独立测量。页面标出的主块页码是可能的页码范围，引用匹配表示文本确实出现在该块中。科学结论的适用范围仍需核对。
 
-原作者的 0.862 私榜成绩使用 `deepseek-flash` API、查询 Expansion、BM25、Cross-Encoder 和 122 篇文献。本机 `.env` 当前是 mock 地址，DeepSeek key 检查返回 HTTP 401，之前的本地成绩不能代表 DeepSeek 的效果。更新本机 key 后先运行 `python scripts/check_llm.py --env D:/SciWeft/.env`，再用 `configs/deepseek_original.yaml` 做同一开发集对照。密钥只保存在本机 `.env`。
+研究入口默认使用 `configs/deepseek_optimized.yaml`。先用 `python scripts/check_llm.py` 验证模型可用性。选择研究文献后点“运行查询”才开始调用 API。旧的编号输出实验可通过 `--config grounded_retry.yaml` 搭配支持 JSON Schema 的本地服务复现。
 
 ## RAG 的数据流
 
