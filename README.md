@@ -71,16 +71,16 @@ python scripts/ask.py "What was the Heron winding resistance at the reference te
 
 ## 原作者实验记录（245 训练题全量，官方 Score.py 评分）
 
-| 配置 | value | ref F1 | OVERALL |
-|---|---|---|---|
-| BM25 + Cross-Encoder + Expansion（最终） | 0.690 | 0.841 | 0.865 |
-| w/o Expansion | 0.661 | 0.833 | 0.712 |
-| w/o Cross-Encoder | 0.661 | 0.865 | 0.719 |
-| w/o BM25（全 Dense） | 0.624 | 0.807 | 0.680 |
-| Hybrid(RRF 0.7/0.3) + Cross-Encoder + Expansion | 0.686 | 0.845 | 0.733 |
-| Expansion 换规则路由 | 0.678 | 0.847 | 0.727 |
+| 配置 | value | ref F1 | OVERALL | 口径 |
+|---|---|---|---|---|
+| BM25 + Cross-Encoder + Expansion（M6） | 0.869 | 0.836 | 0.869 | 修复后（2026-10-28 重测） |
+| w/o Expansion（M5） | 0.857 | 0.849 | 0.862 | 修复后（2026-10-28 重测） |
+| w/o Cross-Encoder | 0.661 | 0.865 | 0.719 | 修复前 † |
+| w/o BM25（全 Dense） | 0.624 | 0.807 | 0.680 | 修复前 † |
+| Hybrid(RRF 0.7/0.3) + Cross-Encoder + Expansion | 0.686 | 0.845 | 0.733 | 修复前 † |
+| Expansion 换规则路由 | 0.678 | 0.847 | 0.727 | 修复前 † |
 
-注：0.865 为本地全量分数，最终提交公榜 0.867；检索层指标（R@1/5/10、MRR）见 `experiments/retrieval_log.csv`。
+注：† 为 TF 0/1 编码修复前的 prompt v2 结果，不可与修复后行相减，待统一管线下重跑；完整口径说明见 `docs/EXPERIMENTS.md`。最终提交公榜 0.867（私有榜 0.862，submission 57688803）；检索层指标（R@1/5/10、MRR）见 `experiments/retrieval_log.csv`。
 
 赛后证据窗口去重实验与对照命令见 [WattBot 2026 证据窗口实验](docs/WATTBOT-EVIDENCE.md)。
 
