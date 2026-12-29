@@ -1,0 +1,39 @@
+# SciWeft 正式实验基线（2026-12-29 冻结）。
+# 参数逐项等价于 configs/deepseek_optimized.yaml（PR#3 声明的最终研究入口），
+# 仅 run_name 不同——不得臆造参数；改动须先在 BASELINE.md 记录并升版。
+# 依赖：data/processed/chunks.jsonl（500/50，2868 chunks）、HF 模型缓存
+#       （cross-encoder/ms-marco-MiniLM-L-6-v2）、DeepSeek API（deepseek-flash）。
+run_name: research-baseline
+
+data:
+  raw_dir: data/raw
+  processed_dir: data/processed
+
+corpus:
+  chunk_size_tokens: 500
+  chunk_overlap_tokens: 50
+
+retrieval:
+  method: bm25_indexed              # PR#3 倒排 BM25（与 rank-bm25 前 50 命中逐项一致，实测）
+  top_k: 50
+  evidence_strategy: top_chunks_dedup   # 保留 top-8 主块、去重邻接、补入新文档（等词数预算）
+  evidence_k: 8
+  keep_neighbor_chunks: true
+  neighbor_words: 0                 # 0 = 整块邻接
+
+rerank:
+  enabled: true
+  method: cross_encoder
+  model: cross-encoder/ms-marco-MiniLM-L-6-v2
+  top_k_after: 24
+
+augment:
+  enabled: true
+  strategies: [expansion]           # 原查询 + expansion 变体，RRF(k=60) 融合
+
+generation:
+  reader: review                    # REVIEW_PROMPT + 无合法引用即 is_blank
+  retry_chunks: 5                   # 首轮拒答后：3 主块 + 原 BM25 补 5 篇新文档，重读一次
+  temperature: 0
+  max_retries: 5
+  cache_dir: cache/llm-deepseek
