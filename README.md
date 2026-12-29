@@ -6,7 +6,9 @@
 
 ## 正式 Research Baseline（团队新实验统一使用）
 
-**唯一正式实验基线：`configs/research_baseline.yaml`**（参数与 `configs/deepseek_optimized.yaml` 逐项一致，仅 `run_name: research-baseline` 与 `generation.thinking: false` 不同，已逐项核对）。后续所有团队成员的新实验都以它为准；**不要用 `aug_expansion_v3.yaml`、`baseline.yaml` 或其他配置作为默认基线**。
+**唯一正式实验基线：`configs/research_baseline.yaml`**（参数与 `configs/deepseek_optimized.yaml` 逐项一致，仅 `run_name: research-baseline` 与 `generation.thinking: false` 不同，已逐项核对）。后续所有团队成员的新实验都以它为准，且**所有新实验统一关闭 DeepSeek 思考模式（`generation.thinking: false`，请求体 `thinking={"type":"disabled"}`）**；**不要用 `aug_expansion_v3.yaml`、`baseline.yaml` 或其他配置作为默认基线**。
+
+> 2026-12-29 口径变更：DeepSeek 模型已更新多版，此前所有历史结果（0.869 / 0.8577 等）都是**不传 thinking 字段、服务端默认思考**的旧口径，与关闭思考的新基线不可混比；旧 LLM 缓存同样不可复用（缓存键含 `"th": "disabled"` 隔离）。
 
 ### 基线参数（以 `configs/research_baseline.yaml` 与当前代码为准）
 
@@ -27,14 +29,15 @@
 ### 已有结果与基线的区别（不要混用）
 
 - **M6 的 245 题 Overall 0.869 是历史已有结果**：对应历史配置 `configs/aug_expansion_v3.yaml`（`bm25` + `top_chunks` 8 + `cross_encoder` 16 + expansion + json reader）在 2026-10-28 统一管线下的 245 题全量运行（见 `docs/EXPERIMENTS.md`）。**它不等于 `research_baseline.yaml` 的成绩，切勿对号入座。**
-- `configs/research_baseline.yaml`（= `deepseek_optimized` 参数）**尚无 245 题全量的本地实测成绩**；上方“DeepSeek 完整语料评测”的 50-dev 0.8577 是开发集结果（贡献者报告，预测未入库、未独立复核）。
+- `configs/research_baseline.yaml`（= `deepseek_optimized` 参数）**尚无 245 题全量的本地实测成绩**；上方“DeepSeek 完整语料评测”的 50-dev 0.8577 是开发集结果（贡献者报告，预测未入库、未独立复核），且为旧思考模式口径。
+- 2026-12-29 起用不思考新配置重跑旧基线（`--split all` 245 题 + dev 50 子集），**该结果才是本轮正式参照成绩**，完成后另行记录。
 - `configs/aug_expansion_v3.yaml` 是**历史竞赛配置**（最终 Kaggle 提交 57688803 所用），仅用于复现历史记录，**不能作为后续新实验的默认基线**。
 
 ### 新实验规则（保证公平可比）
 
 1. 从 `configs/research_baseline.yaml` **复制**一份新配置（如 `configs/<exp_name>.yaml`，改 `run_name`）。
 2. **只改动你负责验证的那一个变量**（例如只改 `augment.strategies` 或只改 `rerank.top_k_after`），**其余参数逐项保持基线值**。
-3. 不要私下改共享参数（chunk 500/50、`temperature`、`cache_dir`、`top_k`、prompt 文本等）；要改先发 PR 更新本基线。
+3. 不要私下改共享参数（chunk 500/50、`temperature`、`thinking`、`cache_dir`、`top_k`、prompt 文本等）；要改先发 PR 更新本基线。**不要重新打开思考模式**（所有对照必须同为不思考）。
 4. 每个实验记录：commit SHA、config、数据快照（2026-10-25）、prompt hash、运行目录与分数（见 `docs/BASELINE.md`）。
 5. 对比必须在同一数据划分（245 全量 或 50 dev，二选一不可混）、同一评分器、同一 prompt 下进行；temperature=0 下仍有约 30/245 题漂移（±0.4pp 内差异无统计意义）。
 
