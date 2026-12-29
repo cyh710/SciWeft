@@ -4,6 +4,59 @@
 
 原作者的历史提交公榜为 0.867（submission 57688803）。[原始实验](docs/EXPERIMENTS.md) · [原始提交说明](WRITEUP.md)
 
+## 正式 Research Baseline（团队新实验统一使用）
+
+**唯一正式实验基线：`configs/research_baseline.yaml`**（参数与 `configs/deepseek_optimized.yaml` 逐项一致，仅 `run_name: research-baseline` 不同，已逐项核对）。后续所有团队成员的新实验都以它为准；**不要用 `aug_expansion_v3.yaml`、`baseline.yaml` 或其他配置作为默认基线**。
+
+### 基线参数（以 `configs/research_baseline.yaml` 与当前代码为准）
+
+| 项 | 值 |
+|---|---|
+| 数据版本 | 快照 2026-10-25：122 篇文献 / 2868 chunks（词数 median 500）/ 245 标注题 / 317 测试题；`split.csv` train 195 / dev 50（seed 42 按题型分层；dev 内 49 题有 gold 引用，1 题 is_NA） |
+| Chunk | **500 词窗口 / 50 词 overlap**（步长 450）。`src/ingest/chunk.py` 的默认 400/40 不被任何配置使用 |
+| 检索 | `bm25_indexed`（倒排 BM25，token `[a-z0-9]+`，k1=1.5 / b=0.75），`top_k: 50` |
+| 查询增强 | `augment.enabled: true`，`strategies: [expansion]`；原查询 + 1 条 expansion 变体，**跨变体 RRF（k=60，等权）** 融合（`fuse_variant_hits`） |
+| 重排 | `cross_encoder`：`cross-encoder/ms-marco-MiniLM-L-6-v2`，`top_k_after: 24` |
+| 证据窗口 | `evidence_strategy: top_chunks_dedup`（前 8 主块、邻接去重、等词数预算内补入新文档），`evidence_k: 8`，`keep_neighbor_chunks: true`，`neighbor_words: 0`（= 整块邻接）；`max_total_words` 未设 |
+| Reader | `reader: review`（REVIEW_PROMPT；无合法引用即判 is_blank） |
+| Retry | `retry_chunks: 5`（首轮拒答/无合法引用 → 保留 3 主块 + 按原 BM25 排名补 5 篇新文档，重读一次） |
+| 生成参数 | `temperature: 0`，`max_retries: 5`，`cache_dir: cache/llm-deepseek`；生成/增强模型 `deepseek-flash`（DeepSeek API） |
+
+> Dense（BGE-small）、加权 RRF Hybrid（sparse 0.7 / dense 0.3）、LexicalReranker、grounded/local reader 等仅在消融/实验配置里出现，**不属于正式基线**。
+
+### 已有结果与基线的区别（不要混用）
+
+- **M6 的 245 题 Overall 0.869 是历史已有结果**：对应历史配置 `configs/aug_expansion_v3.yaml`（`bm25` + `top_chunks` 8 + `cross_encoder` 16 + expansion + json reader）在 2026-10-28 统一管线下的 245 题全量运行（见 `docs/EXPERIMENTS.md`）。**它不等于 `research_baseline.yaml` 的成绩，切勿对号入座。**
+- `configs/research_baseline.yaml`（= `deepseek_optimized` 参数）**尚无 245 题全量的本地实测成绩**；上方“DeepSeek 完整语料评测”的 50-dev 0.8577 是开发集结果（贡献者报告，预测未入库、未独立复核）。
+- `configs/aug_expansion_v3.yaml` 是**历史竞赛配置**（最终 Kaggle 提交 57688803 所用），仅用于复现历史记录，**不能作为后续新实验的默认基线**。
+
+### 新实验规则（保证公平可比）
+
+1. 从 `configs/research_baseline.yaml` **复制**一份新配置（如 `configs/<exp_name>.yaml`，改 `run_name`）。
+2. **只改动你负责验证的那一个变量**（例如只改 `augment.strategies` 或只改 `rerank.top_k_after`），**其余参数逐项保持基线值**。
+3. 不要私下改共享参数（chunk 500/50、`temperature`、`cache_dir`、`top_k`、prompt 文本等）；要改先发 PR 更新本基线。
+4. 每个实验记录：commit SHA、config、数据快照（2026-10-25）、prompt hash、运行目录与分数（见 `docs/BASELINE.md`）。
+5. 对比必须在同一数据划分（245 全量 或 50 dev，二选一不可混）、同一评分器、同一 prompt 下进行；temperature=0 下仍有约 30/245 题漂移（±0.4pp 内差异无统计意义）。
+
+### 基线运行
+
+```bash
+# 0) 环境：Python 3.13；pip install -r requirements.txt
+# 1) 数据：按下方“复现”获取 6 个官方文件与 122 篇语料 PDF 后建索引：
+python scripts/build_index.py --config configs/research_baseline.yaml
+# 2) 评估：dev 50 题 / 全量 245 题
+python scripts/run_eval.py --config configs/research_baseline.yaml --split dev
+python scripts/run_eval.py --config configs/research_baseline.yaml --split all
+# 3) test 预测（317 题）与官方评分（dev/all 时 run_eval 自动调用 Score.py）
+python scripts/submit.py --config configs/research_baseline.yaml --out experiments/submissions/research_baseline.csv
+python Score.py data/raw/train_QA.csv experiments/<run>/predictions.csv
+```
+
+- **API 配置**：仓库根 `.env`（照 `.env.example`）：`LLM_API_KEY`、`LLM_BASE_URL=https://api.deepseek.com`、`LLM_MODEL=deepseek-flash`、`LLM_KIND=openai`、`LLM_MIN_INTERVAL=0.5`；或用 `SCIWEFT_ENV_FILE` 指向外部文件（已有环境变量优先）。Kaggle 提交在环境变量设 `KAGGLE_API_TOKEN`。按量计费（245 题全量约 ¥6/轮）。
+- **结果输出**：`experiments/<run_name>_<split>_<MMDD_HHMM>/`，含 `predictions.csv`、`solution.csv`、`score_output.txt`（`--benchmark` 另写 `timing.json`）；预测/gold 产物不入库。
+- **HF 离线**：torch 系脚本带 `HF_HUB_OFFLINE=1`（本地缓存模型：`cross-encoder/ms-marco-MiniLM-L-6-v2`、`BAAI/bge-small-en-v1.5`）。
+- 口径与历史可信度详见 `docs/BASELINE.md`、`docs/EXPERIMENT_STATUS.md`、`docs/OPENING_GAP.md`。
+
 ## DeepSeek 完整语料评测
 
 研究入口默认使用 [deepseek_optimized.yaml](configs/deepseek_optimized.yaml)。查询扩展和生成由 `deepseek-flash` 执行，倒排 BM25、RRF、MiniLM Cross-Encoder 和证据组装在本机运行。
@@ -84,7 +137,9 @@ python scripts/ask.py "What was the Heron winding resistance at the reference te
 
 赛后证据窗口去重实验与对照命令见 [WattBot 2026 证据窗口实验](docs/WATTBOT-EVIDENCE.md)。
 
-## 复现
+## 复现（历史竞赛版本）
+
+> 新实验请用上一节“正式 Research Baseline”的 `configs/research_baseline.yaml`。下面命令复现的是历史提交配置 `aug_expansion_v3.yaml` 与 0.865 的历史分数。
 
 ```bash
 # 0) Python 3.13；pip install -r requirements.txt
