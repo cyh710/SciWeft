@@ -26,6 +26,22 @@
 
 > Dense（BGE-small）、加权 RRF Hybrid（sparse 0.7 / dense 0.3）、LexicalReranker、grounded/local reader 等仅在消融/实验配置里出现，**不属于正式基线**。
 
+### 数据集划分（train / dev，已冻结，不要重划）
+
+规则实现见 `src/eval/split.py`，产物为 `data/processed/split.csv`（**数据文件不入库**，按下述命令重建，sha256 前 16 位须为 `c4a95c957b47fb1b`）：
+
+1. 只对 `train_QA.csv` 的 **245 道标注题**划分（`test_Q.csv` 317 题不参与）。
+2. 每题按优先级 `is_NA > Math > Figure > Reconcile > CrossPaper > Table > Quote` 取第一个为 1 的题型作为唯一主类型（全 0 归 Quote）。
+3. 每个主类型内按 8:2 分层抽 dev：`n_dev = max(1, round(类题数 × 0.2))`，`sample(random_state=42)`；得到 **train 195 / dev 50**（无交集、并集 245）。
+4. 实际分布：Quote 33/130、Table 6/23、Figure 3/13、Math 5/20、is_NA 1/4、CrossPaper 1/2、Reconcile 1/3（dev/train）。dev 中 `q061` 是 is_NA，故**检索评价用 dev49（有 gold 引用的 49 题），端到端用 dev50**。
+5. 重建命令（在仓库根目录）：
+
+```bash
+python -c "from pathlib import Path; from src.eval.split import make_split; make_split(Path('data/raw/train_QA.csv'), Path('data/processed/split.csv'))"
+```
+
+6. 脚本用法：`run_eval.py --split dev|train|all` 自动按 `split.csv` 过滤；`--split all` = 245 题全量；`--split test` 读 317 题无打分；`run_retrieval_eval.py --split dev` 自动跳过无 gold 引用的题。**dev 50 曾用于 10 月配置选择，不是独立测试集；新实验只在 dev 上调参，最终看 245 全量。** 完整 dev 50 题 ID 与逐项规则见 `docs/BASELINE.md` §2.1。
+
 ### 已有结果与基线的区别（不要混用）
 
 - **M6 的 245 题 Overall 0.869 是历史已有结果**：对应历史配置 `configs/aug_expansion_v3.yaml`（`bm25` + `top_chunks` 8 + `cross_encoder` 16 + expansion + json reader）在 2026-10-28 统一管线下的 245 题全量运行（见 `docs/EXPERIMENTS.md`）。**它不等于 `research_baseline.yaml` 的成绩，切勿对号入座。**

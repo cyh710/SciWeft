@@ -33,6 +33,47 @@
 | **49 题 dev** | dev 50 中 **有 gold 引用的 49 题**（另 1 题为 is_NA）→ 检索评价用 | 【实测】 |
 | **50 题 DeepSeek dev** | 即同一 dev 50 题（含 1 道 is_NA）——无独立划分 | 同上【实测】 |
 
+### 2.1 train/dev 划分规则与复现（唯一口径）
+
+实现：`src/eval/split.py`（`make_split` / `primary_type`），冻结产物 `data/processed/split.csv`（**不入库**，按下面命令重建，sha256 前 16 位必须等于 `c4a95c957b47fb1b`）。
+
+1. **划分对象**：仅 `data/raw/train_QA.csv` 的 **245 道标注题**；`test_Q.csv`（317 题，无 gold）不参与划分。
+2. **主类型 `primary_type`**（多标签题归为单一主类型）：按优先级 `is_NA > Math > Figure > Reconcile > CrossPaper > Table > Quote` 取第一个值为 1 的题型；全 0 / 缺列归 `Quote`。
+3. **分层抽样**：每个 `primary_type` 组内单独抽 dev：
+   - `n_dev = max(1, round(类题数 × 0.2))`
+   - `pandas` `group.sample(n=min(n_dev, 类题数), random_state=42)`
+   - 其余为 `train`
+4. **输出**：`data/processed/split.csv`，245 行，列 `id, primary_type, split`；`train 195 / dev 50`，dev 与 train 交集为空、并集 = 245。**一经冻结不得更改**（改划分 = 此前所有 dev/all 结果作废）。
+5. **实际分布**（以 `split.csv` 实测为准）：
+
+| primary_type | dev | train | 合计 |
+|---|---:|---:|---:|
+| Quote | 33 | 130 | 163 |
+| Table | 6 | 23 | 29 |
+| Figure | 3 | 13 | 16 |
+| Math | 5 | 20 | 25 |
+| is_NA | 1 | 4 | 5 |
+| CrossPaper | 1 | 2 | 3 |
+| Reconcile | 1 | 3 | 4 |
+| **合计** | **50** | **195** | **245** |
+
+6. **dev 50 的题目 ID**（固定，勿手改）：
+   `q001,q009,q037,q046,q055,q056,q057,q061,q073,q082,q103,q113,q119,q122,q134,q150,q160,q183,q191,q196,q203,q209,q215,q216,q222,q227,q266,q274,q286,q288,q296,q336,q342,q365,q392,q423,q439,q444,q446,q451,q452,q464,q496,q498,q515,q528,q538,q546,q559,q570`
+   - `q061` 是 is_NA（无 gold 引用）：所以**检索层评价用 dev49**（`run_retrieval_eval.py` 自动跳过无 gold 引用的题）；**端到端评价用 dev50**（含这 1 道拒答题）。
+7. **复现命令**（在仓库根目录，需 `data/raw/train_QA.csv`）：
+
+```bash
+python -c "from pathlib import Path; from src.eval.split import make_split; make_split(Path('data/raw/train_QA.csv'), Path('data/processed/split.csv'))"
+# 等价：python -m src.eval.split
+# 校验：sha256 前 16 位应为 c4a95c957b47fb1b（2026-12-29 实测重建字节完全一致）
+```
+
+8. **脚本里怎么用**：
+   - `scripts/run_eval.py --split dev | train | all`：读取 `data/processed/split.csv` 过滤（`all` = train+dev = 245）；`--split test` 读 `test_Q.csv` 的 317 题（无打分）。
+   - `scripts/run_retrieval_eval.py --split dev`：读同一 `split.csv`，跳过无 gold 引用的题（dev49）。
+   - `scripts/submit.py`：固定产出 `test_Q.csv` 317 题的提交文件。
+9. **口径提醒**：dev 50 曾参与 10 月配置选择/调试，**不是独立泛化测试集**；新实验须在 dev 上比较，正式结论看 245 全量（`--split all`）或独立留出集；dev50 分数与 all-245 分数不可混比。
+
 ## 3. Chunking 配置
 
 | 配置 | 值 | 使用范围 |
