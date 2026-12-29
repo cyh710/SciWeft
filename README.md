@@ -6,7 +6,7 @@
 
 ## 正式 Research Baseline（团队新实验统一使用）
 
-**唯一正式实验基线：`configs/research_baseline.yaml`**（参数与 `configs/deepseek_optimized.yaml` 逐项一致，仅 `run_name: research-baseline` 不同，已逐项核对）。后续所有团队成员的新实验都以它为准；**不要用 `aug_expansion_v3.yaml`、`baseline.yaml` 或其他配置作为默认基线**。
+**唯一正式实验基线：`configs/research_baseline.yaml`**（参数与 `configs/deepseek_optimized.yaml` 逐项一致，仅 `run_name: research-baseline` 与 `generation.thinking: false` 不同，已逐项核对）。后续所有团队成员的新实验都以它为准；**不要用 `aug_expansion_v3.yaml`、`baseline.yaml` 或其他配置作为默认基线**。
 
 ### 基线参数（以 `configs/research_baseline.yaml` 与当前代码为准）
 
@@ -20,7 +20,7 @@
 | 证据窗口 | `evidence_strategy: top_chunks_dedup`（前 8 主块、邻接去重、等词数预算内补入新文档），`evidence_k: 8`，`keep_neighbor_chunks: true`，`neighbor_words: 0`（= 整块邻接）；`max_total_words` 未设 |
 | Reader | `reader: review`（REVIEW_PROMPT；无合法引用即判 is_blank） |
 | Retry | `retry_chunks: 5`（首轮拒答/无合法引用 → 保留 3 主块 + 按原 BM25 排名补 5 篇新文档，重读一次） |
-| 生成参数 | `temperature: 0`，`max_retries: 5`，`cache_dir: cache/llm-deepseek`；生成/增强模型 `deepseek-flash`（DeepSeek API） |
+| 生成参数 | `temperature: 0`，**`thinking: false`（不思考，请求体 `thinking={"type":"disabled"}`）**，`max_retries: 5`，`cache_dir: cache/llm-deepseek`；生成/增强模型 `deepseek-flash`（DeepSeek API） |
 
 > Dense（BGE-small）、加权 RRF Hybrid（sparse 0.7 / dense 0.3）、LexicalReranker、grounded/local reader 等仅在消融/实验配置里出现，**不属于正式基线**。
 

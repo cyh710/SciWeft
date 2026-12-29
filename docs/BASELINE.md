@@ -129,7 +129,8 @@ query → [augment + RRF] → retrieve(top_k=50) → rerank → select_evidence 
 
 ## 10. 基线配置（唯一）
 
-- **`configs/research_baseline.yaml`**（本次新建）= `configs/deepseek_optimized.yaml` 参数（仅 run_name 不同）：`bm25_indexed` + top_k 50；`top_chunks_dedup` evidence_k 8 + 整块邻接；Cross-Encoder top_k_after 24；expansion；`reader: review` + `retry_chunks: 5`；temperature 0；cache_dir `cache/llm-deepseek`。
+- **`configs/research_baseline.yaml`**（本次新建；2026-12-29 升版）= `configs/deepseek_optimized.yaml` 参数（仅 run_name 与 `generation.thinking` 不同）：`bm25_indexed` + top_k 50；`top_chunks_dedup` evidence_k 8 + 整块邻接；Cross-Encoder top_k_after 24；expansion；`reader: review` + `retry_chunks: 5`；temperature 0；**`thinking: false`（请求体 `thinking={"type":"disabled"}`，不思考）**；cache_dir `cache/llm-deepseek`。
+- **思考模式事实（2026-12-29 实测）**：`deepseek-flash` 在请求体不传 `thinking` 字段时服务端**默认开启思考**（历史 `cache/llm` 4366 条与 `cache/llm-deepseek` 均带 `reasoning_tokens`）；关闭需显式 `thinking: {"type": "disabled"}`（`reasoning_effort: "none"` 同样有效；`enable_thinking: false` **无效**）。客户端仅在 `generation.thinking: false` 时发送该字段；关闭模式的缓存键额外含 `"th": "disabled"`，与思考模式缓存互不命中。
 - 历史提交基线：`configs/aug_expansion_v3.yaml`（`bm25`、`top_chunks` 8、`cross_encoder` 16、expansion、json reader）。
 
 ## 11. 结果位置（本地，不入库）

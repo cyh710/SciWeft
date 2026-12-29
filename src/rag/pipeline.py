@@ -85,7 +85,7 @@ class QAPipeline:
             raise ValueError(f"Unknown generation.reader: {self.reader!r}")
         self.extract_direct = gen.get("extract_direct", False)
         llm.configure(cache_dir=gen.get("cache_dir"), max_retries=gen.get("max_retries"),
-                      temperature=gen.get("temperature"))
+                      temperature=gen.get("temperature"), thinking=gen.get("thinking"))
 
     def retrieve(self, question: str, *, expand: bool = True) -> list[Hit]:
         """检索并重排候选，供问答与证据窗口评估共用。"""

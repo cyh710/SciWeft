@@ -34,15 +34,17 @@ CACHE_DIR = REPO / "cache" / "llm"
 MAX_RETRIES = 5
 MIN_INTERVAL = float(os.environ.get("LLM_MIN_INTERVAL", "2"))  # 请求间隔秒数，防 429
 DEFAULT_TEMPERATURE = 0.0
+THINKING = True  # 默认不传 thinking 字段（历史行为：DeepSeek 服务端默认开启思考）
 _last_call = 0.0
 
 
-def configure(cache_dir=None, max_retries=None, temperature=None) -> None:
+def configure(cache_dir=None, max_retries=None, temperature=None, thinking=None) -> None:
     """把 config 的 generation 段注入模块状态（None = 保持现状）。
 
     run_eval / submit 加载 config 后调用；相对路径按仓库根解析。
+    thinking=False 时请求体显式带 thinking={"type": "disabled"}（关闭思考模式）。
     """
-    global CACHE_DIR, MAX_RETRIES, DEFAULT_TEMPERATURE
+    global CACHE_DIR, MAX_RETRIES, DEFAULT_TEMPERATURE, THINKING
     if cache_dir:
         p = Path(cache_dir)
         CACHE_DIR = p if p.is_absolute() else REPO / p
@@ -50,6 +52,8 @@ def configure(cache_dir=None, max_retries=None, temperature=None) -> None:
         MAX_RETRIES = int(max_retries)
     if temperature is not None:
         DEFAULT_TEMPERATURE = float(temperature)
+    if thinking is not None:
+        THINKING = bool(thinking)
 
 
 class _RateLimited(Exception):
@@ -104,7 +108,8 @@ def _cache_key(system: str, messages: list[dict], temperature: float, max_tokens
     """缓存键含 base_url：换服务商/端点（如调试端点换回官方）旧缓存必须失效。"""
     return hashlib.sha256(json.dumps(
         {"u": BASE_URL, "m": MODEL, "k": KIND, "s": system, "msg": messages,
-         "t": temperature, "k2": max_tokens, **({"schema": schema} if schema else {})},
+         "t": temperature, "k2": max_tokens, **({"schema": schema} if schema else {}),
+         **({"th": "disabled"} if not THINKING else {})},
         ensure_ascii=False, sort_keys=True).encode()).hexdigest()
 
 
@@ -128,6 +133,8 @@ def chat(messages: list[dict], system: str = "", max_tokens: int = 6000,
     else:
         msgs = ([{"role": "system", "content": system}] if system else []) + messages
         payload = {"model": MODEL, "max_tokens": max_tokens, "temperature": temperature, "messages": msgs}
+        if not THINKING:
+            payload["thinking"] = {"type": "disabled"}
         if schema:
             payload["response_format"] = {
                 "type": "json_schema",
